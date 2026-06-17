@@ -3,7 +3,7 @@ import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Control from "./pages/Control";
 import AlertPage from "./pages/Alert";
-import History from "./pages/History";
+import Register from "./pages/Register";
 import Navbar from "./components/Navbar";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminLayout from "./components/AdminLayout";
@@ -18,7 +18,14 @@ import UserHistory from "./pages/user/UserHistory";
 import UserAccount from "./pages/user/UserAccount";
 import AdminAlerts from "./pages/admin/AdminAlerts";
 import AdminDevices from "./pages/admin/AdminDevices";
+import AdminAccount from "./pages/admin/AdminAccount";
 import AI from "./pages/admin/AI";
+import TechnicianLayout from "./pages/technician/TechnicianLayout";
+import TechnicianDashboard from "./pages/technician/TechnicianDashboard";
+import TechnicianDevices from "./pages/technician/TechnicianDevices";
+import TechnicianLogs from "./pages/technician/TechnicianLogs";
+import TechnicianMaintenance from "./pages/technician/TechnicianMaintenance";
+import TechnicianAccount from "./pages/technician/TechnicianAccount";
 export default function App() {
   return (
     <BrowserRouter>
@@ -58,14 +65,10 @@ export default function App() {
         />
 
         <Route
-          path="/history"
-          element={
-            <ProtectedRoute>
-              <Navbar />
-              <History />
-            </ProtectedRoute>
-          }
+          path="/register"
+          element={<Register />}
         />
+
         <Route
   path="/admin/dashboard"
   element={
@@ -124,6 +127,70 @@ export default function App() {
       <AdminLayout>
         <System />
       </AdminLayout>
+    </ProtectedRoute>
+  }
+/>
+<Route
+  path="/admin/profile"
+  element={
+    <ProtectedRoute roleRequired="admin">
+      <AdminLayout>
+        <AdminAccount />
+      </AdminLayout>
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/technician/dashboard"
+  element={
+    <ProtectedRoute roleRequired="technician">
+      <TechnicianLayout>
+        <TechnicianDashboard />
+      </TechnicianLayout>
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/technician/devices"
+  element={
+    <ProtectedRoute roleRequired="technician">
+      <TechnicianLayout>
+        <TechnicianDevices />
+      </TechnicianLayout>
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/technician/logs"
+  element={
+    <ProtectedRoute roleRequired="technician">
+      <TechnicianLayout>
+        <TechnicianLogs />
+      </TechnicianLayout>
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/technician/maintenance"
+  element={
+    <ProtectedRoute roleRequired="technician">
+      <TechnicianLayout>
+        <TechnicianMaintenance />
+      </TechnicianLayout>
+    </ProtectedRoute>
+  }
+/>
+<Route
+  path="/technician/account"
+  element={
+    <ProtectedRoute roleRequired="technician">
+      <TechnicianLayout>
+        <TechnicianAccount />
+      </TechnicianLayout>
     </ProtectedRoute>
   }
 />
