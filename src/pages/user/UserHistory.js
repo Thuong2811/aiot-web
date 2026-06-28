@@ -528,6 +528,7 @@ const styles = {
   page: {
     color: "#0f172a",
     paddingBottom: "32px",
+    width: "100%",
   },
 
   hero: {
@@ -535,32 +536,34 @@ const styles = {
       "linear-gradient(135deg, rgba(15,23,42,1), rgba(15,118,110,0.92))",
     color: "white",
     borderRadius: "24px",
-    padding: "24px",
+    padding: "clamp(18px,4vw,24px)",
     display: "flex",
     justifyContent: "space-between",
     gap: "18px",
     alignItems: "center",
-    boxShadow: "0 16px 34px rgba(15,23,42,0.14)",
+    flexWrap: "wrap",
+    boxShadow: "0 16px 34px rgba(15,23,42,.14)",
   },
 
   kicker: {
     display: "inline-block",
     fontSize: "12px",
     fontWeight: "900",
-    letterSpacing: "0.08em",
-    opacity: 0.8,
+    letterSpacing: ".08em",
+    opacity: .8,
     marginBottom: "8px",
   },
 
   title: {
     margin: 0,
-    fontSize: "30px",
+    fontSize: "clamp(24px,4vw,30px)",
     fontWeight: "900",
+    lineHeight: "1.2",
   },
 
   subtitle: {
     margin: "8px 0 0",
-    color: "rgba(255,255,255,0.82)",
+    color: "rgba(255,255,255,.82)",
     fontSize: "14px",
     maxWidth: "760px",
     lineHeight: "1.6",
@@ -570,6 +573,7 @@ const styles = {
     display: "flex",
     gap: "10px",
     alignItems: "center",
+    flexWrap: "wrap",
   },
 
   refreshButton: {
@@ -591,11 +595,12 @@ const styles = {
     color: "#b91c1c",
     borderRadius: "14px",
     fontWeight: "700",
+    lineHeight: "1.5",
   },
 
   summaryGrid: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+    gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))",
     gap: "14px",
     marginTop: "18px",
   },
@@ -608,19 +613,22 @@ const styles = {
     display: "flex",
     alignItems: "center",
     gap: "12px",
-    boxShadow: "0 8px 22px rgba(15,23,42,0.045)",
+    boxShadow: "0 8px 22px rgba(15,23,42,.045)",
+    minWidth: 0,
   },
 
   summaryMark: {
     width: "6px",
     height: "46px",
     borderRadius: "999px",
+    flexShrink: 0,
   },
 
   summaryValue: {
     fontSize: "22px",
     fontWeight: "950",
     color: "#0f172a",
+    wordBreak: "break-word",
   },
 
   summaryTitle: {
@@ -641,12 +649,12 @@ const styles = {
     gap: "14px",
     alignItems: "center",
     flexWrap: "wrap",
-    boxShadow: "0 8px 22px rgba(15,23,42,0.045)",
+    boxShadow: "0 8px 22px rgba(15,23,42,.045)",
   },
 
   sectionTitle: {
     margin: 0,
-    fontSize: "20px",
+    fontSize: "clamp(18px,3vw,20px)",
     fontWeight: "900",
   },
 
@@ -654,6 +662,7 @@ const styles = {
     margin: "6px 0 0",
     color: "#64748b",
     fontSize: "13px",
+    lineHeight: "1.5",
   },
 
   exportActions: {
@@ -685,7 +694,7 @@ const styles = {
   quickInfoGrid: {
     marginTop: "14px",
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+    gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))",
     gap: "14px",
   },
 
@@ -697,6 +706,7 @@ const styles = {
     display: "grid",
     gap: "6px",
     color: "#64748b",
+    minWidth: 0,
   },
 
   filterBox: {
@@ -709,7 +719,7 @@ const styles = {
     alignItems: "end",
     flexWrap: "wrap",
     border: "1px solid #e2e8f0",
-    boxShadow: "0 8px 22px rgba(15,23,42,0.045)",
+    boxShadow: "0 8px 22px rgba(15,23,42,.045)",
   },
 
   label: {
@@ -728,6 +738,8 @@ const styles = {
     background: "white",
     fontWeight: "700",
     color: "#0f172a",
+    width: "100%",
+    boxSizing: "border-box",
   },
 
   clearButton: {
@@ -738,6 +750,7 @@ const styles = {
     borderRadius: "12px",
     cursor: "pointer",
     fontWeight: "900",
+    whiteSpace: "nowrap",
   },
 
   tableBox: {
@@ -746,7 +759,8 @@ const styles = {
     padding: "20px",
     borderRadius: "22px",
     border: "1px solid #e2e8f0",
-    boxShadow: "0 8px 22px rgba(15,23,42,0.045)",
+    boxShadow: "0 8px 22px rgba(15,23,42,.045)",
+    overflow: "hidden",
   },
 
   tableHeader: {
@@ -754,11 +768,12 @@ const styles = {
     justifyContent: "space-between",
     gap: "14px",
     marginBottom: "14px",
+    flexWrap: "wrap",
   },
 
   tableTitle: {
     margin: 0,
-    fontSize: "20px",
+    fontSize: "clamp(18px,3vw,20px)",
     fontWeight: "900",
   },
 
@@ -770,11 +785,12 @@ const styles = {
 
   tableScroll: {
     overflowX: "auto",
+    WebkitOverflowScrolling: "touch",
   },
 
   table: {
     width: "100%",
-    minWidth: "1220px",
+    minWidth: "1100px",
     borderCollapse: "separate",
     borderSpacing: "0 8px",
     textAlign: "center",
@@ -808,9 +824,9 @@ const styles = {
   recommendText: {
     color: "#334155",
     fontSize: "13px",
-    minWidth: "240px",
     lineHeight: "1.5",
     textAlign: "left",
+    minWidth: "220px",
   },
 
   empty: {

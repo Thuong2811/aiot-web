@@ -451,21 +451,23 @@ const styles = {
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: "24px",
-    gap: "12px",
+    gap: "14px",
     flexWrap: "wrap",
   },
 
   title: {
     margin: 0,
-    fontSize: "30px",
+    fontSize: "clamp(24px, 4vw, 30px)",
     fontWeight: "800",
     color: "#0f172a",
+    lineHeight: "1.2",
   },
 
   subtitle: {
     marginTop: "6px",
     color: "#64748b",
     fontSize: "14px",
+    lineHeight: "1.55",
   },
 
   editTopButton: {
@@ -477,11 +479,12 @@ const styles = {
     cursor: "pointer",
     fontWeight: "700",
     boxShadow: "0 10px 22px rgba(59, 130, 246, 0.25)",
+    whiteSpace: "nowrap",
   },
 
   container: {
     display: "grid",
-    gridTemplateColumns: "minmax(300px, 420px) 1fr",
+    gridTemplateColumns: "minmax(280px, 420px) minmax(0, 1fr)",
     gap: "24px",
     alignItems: "start",
   },
@@ -492,6 +495,7 @@ const styles = {
     boxShadow: "0 12px 30px rgba(15, 23, 42, 0.08)",
     overflow: "hidden",
     border: "1px solid #e2e8f0",
+    minWidth: 0,
   },
 
   cover: {
@@ -525,7 +529,9 @@ const styles = {
     textAlign: "center",
     margin: "14px 20px 4px",
     color: "#0f172a",
-    fontSize: "24px",
+    fontSize: "clamp(20px, 4vw, 24px)",
+    lineHeight: "1.25",
+    wordBreak: "break-word",
   },
 
   email: {
@@ -533,6 +539,8 @@ const styles = {
     margin: 0,
     color: "#64748b",
     fontSize: "14px",
+    padding: "0 18px",
+    wordBreak: "break-word",
   },
 
   badgeRow: {
@@ -541,6 +549,7 @@ const styles = {
     gap: "8px",
     flexWrap: "wrap",
     marginTop: "16px",
+    padding: "0 16px",
   },
 
   roleBadge: {
@@ -577,37 +586,44 @@ const styles = {
     gap: "12px",
     padding: "13px 0",
     borderBottom: "1px solid #f1f5f9",
+    flexWrap: "wrap",
   },
 
   infoLabel: {
     color: "#64748b",
     fontSize: "14px",
+    flexShrink: 0,
   },
 
   infoValue: {
     color: "#0f172a",
     fontSize: "14px",
     textAlign: "right",
+    wordBreak: "break-word",
+    minWidth: 0,
   },
 
   rightPanel: {
     display: "flex",
     flexDirection: "column",
     gap: "20px",
+    minWidth: 0,
   },
 
   panel: {
     background: "white",
     borderRadius: "20px",
-    padding: "24px",
+    padding: "clamp(18px, 4vw, 24px)",
     boxShadow: "0 12px 30px rgba(15, 23, 42, 0.07)",
     border: "1px solid #e2e8f0",
+    minWidth: 0,
   },
 
   panelTitle: {
     margin: "0 0 18px",
     color: "#0f172a",
-    fontSize: "20px",
+    fontSize: "clamp(18px, 3vw, 20px)",
+    lineHeight: "1.3",
   },
 
   taskGrid: {
@@ -623,6 +639,7 @@ const styles = {
     border: "1px solid #e2e8f0",
     padding: "16px",
     borderRadius: "14px",
+    minWidth: 0,
   },
 
   taskIcon: {

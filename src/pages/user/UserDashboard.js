@@ -697,86 +697,87 @@ const styles = {
   },
 
   hero: {
-  background:
-    "linear-gradient(135deg,#022c43,#0f766e)",
-  borderRadius: "30px",
-  padding: "30px",
-  marginBottom: "22px",
-  color: "#fff",
-  boxShadow:
-    "0 20px 40px rgba(2,44,67,0.18)",
-},
+    background: "linear-gradient(135deg,#022c43,#0f766e)",
+    borderRadius: "30px",
+    padding: "30px",
+    marginBottom: "22px",
+    color: "#fff",
+    boxShadow: "0 20px 40px rgba(2,44,67,0.18)",
+  },
 
-heroContent: {
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  gap: "20px",
-  flexWrap: "wrap",
-},
+  heroContent: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: "20px",
+    flexWrap: "wrap",
+  },
 
-heroTitle: {
-  margin: "10px 0",
-  fontSize: "42px",
-  fontWeight: "900",
-},
+  heroTitle: {
+    margin: "10px 0",
+    fontSize: "clamp(28px, 5vw, 42px)",
+    fontWeight: "900",
+    lineHeight: "1.12",
+  },
 
-heroMessage: {
-  margin: 0,
-  fontSize: "15px",
-  lineHeight: "1.6",
-  maxWidth: "700px",
-  color: "rgba(255,255,255,.9)",
-},
+  heroMessage: {
+    margin: 0,
+    fontSize: "15px",
+    lineHeight: "1.6",
+    maxWidth: "700px",
+    color: "rgba(255,255,255,.9)",
+  },
 
-heroRecommend: {
-  marginTop: "14px",
-  fontSize: "14px",
-  color: "rgba(255,255,255,.95)",
-},
+  heroRecommend: {
+    marginTop: "14px",
+    fontSize: "14px",
+    color: "rgba(255,255,255,.95)",
+    lineHeight: "1.6",
+  },
 
-heroTags: {
-  display: "flex",
-  gap: "10px",
-  flexWrap: "wrap",
-  marginTop: "18px",
-},
+  heroTags: {
+    display: "flex",
+    gap: "10px",
+    flexWrap: "wrap",
+    marginTop: "18px",
+  },
 
-heroTag: {
-  padding: "8px 14px",
-  borderRadius: "999px",
-  background: "rgba(255,255,255,.15)",
-  border: "1px solid rgba(255,255,255,.18)",
-  fontWeight: "700",
-  fontSize: "13px",
-},
+  heroTag: {
+    padding: "8px 14px",
+    borderRadius: "999px",
+    background: "rgba(255,255,255,.15)",
+    border: "1px solid rgba(255,255,255,.18)",
+    fontWeight: "700",
+    fontSize: "13px",
+  },
 
-riskBoxHero: {
-  minWidth: "180px",
-  height: "180px",
-  borderRadius: "28px",
-  background: "rgba(255,255,255,.12)",
-  border: "1px solid rgba(255,255,255,.18)",
-  display: "flex",
-  flexDirection: "column",
-  justifyContent: "center",
-  alignItems: "center",
-  gap: "10px",
-  backdropFilter: "blur(12px)",
-},
+  riskBoxHero: {
+    minWidth: "160px",
+    height: "160px",
+    borderRadius: "28px",
+    background: "rgba(255,255,255,.12)",
+    border: "1px solid rgba(255,255,255,.18)",
+    display: "flex",
+    flexDirection: "column",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: "10px",
+    backdropFilter: "blur(12px)",
+    flex: "0 0 auto",
+  },
 
-kicker: {
-  fontSize: "12px",
-  letterSpacing: "0.08em",
-  fontWeight: "800",
-  opacity: 0.8,
-},
-
+  kicker: {
+    fontSize: "12px",
+    letterSpacing: "0.08em",
+    fontWeight: "800",
+    opacity: 0.8,
+  },
 
   title: {
     margin: 0,
-    fontSize: "32px",
+    fontSize: "clamp(24px, 4vw, 32px)",
     fontWeight: "950",
+    lineHeight: "1.2",
   },
 
   subtitle: {
@@ -829,79 +830,47 @@ kicker: {
     fontWeight: "800",
   },
 
-overviewCard: {
-  background: "white",
-  border: "1px solid #e2e8f0",
-  borderRadius: "28px",
-  padding: "24px",
-  marginBottom: "18px",
-  display: "flex",
-  justifyContent: "space-between",
-  gap: "20px",
-  alignItems: "center",
-  boxShadow: "0 14px 32px rgba(15, 23, 42, 0.07)",
-},
+  overviewCard: {
+    background: "white",
+    border: "1px solid #e2e8f0",
+    borderRadius: "28px",
+    padding: "24px",
+    marginBottom: "18px",
+    display: "flex",
+    justifyContent: "space-between",
+    gap: "20px",
+    alignItems: "center",
+    boxShadow: "0 14px 32px rgba(15, 23, 42, 0.07)",
+    flexWrap: "wrap",
+  },
 
-overviewMain: {
-  flex: 1,
-},
+  overviewMain: {
+    flex: "1 1 280px",
+    minWidth: 0,
+  },
 
-overviewTop: {
-  display: "flex",
-  gap: "10px",
-  flexWrap: "wrap",
-  marginBottom: "12px",
-},
+  overviewTop: {
+    display: "flex",
+    gap: "10px",
+    flexWrap: "wrap",
+    marginBottom: "12px",
+  },
 
-pondBadgeLight: {
-  background: "#f1f5f9",
-  color: "#0f172a",
-  padding: "8px 12px",
-  borderRadius: "999px",
-  fontWeight: "900",
-  fontSize: "13px",
-},
+  pondBadgeLight: {
+    background: "#f1f5f9",
+    color: "#0f172a",
+    padding: "8px 12px",
+    borderRadius: "999px",
+    fontWeight: "900",
+    fontSize: "13px",
+  },
 
-statusPillLight: {
-  padding: "8px 12px",
-  borderRadius: "999px",
-  fontWeight: "950",
-  fontSize: "13px",
-},
-
-overviewTitle: {
-  margin: "0 0 8px",
-  fontSize: "34px",
-  fontWeight: "950",
-},
-
-overviewMessage: {
-  margin: 0,
-  color: "#475569",
-  fontSize: "15px",
-  lineHeight: "1.6",
-},
-
-recommendText: {
-  margin: "12px 0 0",
-  color: "#334155",
-  fontSize: "14px",
-  lineHeight: "1.6",
-},
-
-scoreBox: {
-  minWidth: "145px",
-  background: "#f8fafc",
-  border: "1px solid #e2e8f0",
-  borderRadius: "22px",
-  padding: "18px",
-  display: "grid",
-  gap: "6px",
-  textAlign: "center",
-  color: "#64748b",
-  fontSize: "13px",
-  fontWeight: "800",
-},
+  statusPillLight: {
+    padding: "8px 12px",
+    borderRadius: "999px",
+    fontWeight: "950",
+    fontSize: "13px",
+  },
 
   overviewLabel: {
     fontSize: "13px",
@@ -910,17 +879,40 @@ scoreBox: {
   },
 
   overviewTitle: {
-    margin: "6px 0",
-    fontSize: "34px",
+    margin: "0 0 8px",
+    fontSize: "clamp(24px, 4vw, 34px)",
     fontWeight: "950",
+    lineHeight: "1.18",
   },
 
   overviewMessage: {
     margin: 0,
-    lineHeight: "1.55",
+    color: "#475569",
+    fontSize: "15px",
+    lineHeight: "1.6",
     maxWidth: "720px",
-    color: "rgba(255,255,255,0.86)",
+  },
+
+  recommendText: {
+    margin: "12px 0 0",
+    color: "#334155",
     fontSize: "14px",
+    lineHeight: "1.6",
+  },
+
+  scoreBox: {
+    minWidth: "140px",
+    background: "#f8fafc",
+    border: "1px solid #e2e8f0",
+    borderRadius: "22px",
+    padding: "18px",
+    display: "grid",
+    gap: "6px",
+    textAlign: "center",
+    color: "#64748b",
+    fontSize: "13px",
+    fontWeight: "800",
+    flex: "0 0 auto",
   },
 
   overviewMeta: {
@@ -945,7 +937,7 @@ scoreBox: {
 
   sensorGrid: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+    gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
     gap: "15px",
     marginBottom: "18px",
   },
@@ -956,6 +948,7 @@ scoreBox: {
     borderRadius: "24px",
     padding: "18px",
     boxShadow: "0 12px 28px rgba(15, 23, 42, 0.06)",
+    minWidth: 0,
   },
 
   sensorHeader: {
@@ -963,6 +956,7 @@ scoreBox: {
     justifyContent: "space-between",
     alignItems: "center",
     marginBottom: "14px",
+    gap: "10px",
   },
 
   iconBox: {
@@ -972,6 +966,7 @@ scoreBox: {
     display: "grid",
     placeItems: "center",
     fontSize: "21px",
+    flexShrink: 0,
   },
 
   sensorStatus: {
@@ -979,6 +974,7 @@ scoreBox: {
     borderRadius: "999px",
     fontSize: "11px",
     fontWeight: "950",
+    whiteSpace: "nowrap",
   },
 
   sensorTitle: {
@@ -990,9 +986,10 @@ scoreBox: {
 
   sensorValue: {
     marginTop: "6px",
-    fontSize: "32px",
+    fontSize: "clamp(25px, 5vw, 32px)",
     color: "#0f172a",
     fontWeight: "950",
+    wordBreak: "break-word",
   },
 
   safeRange: {
@@ -1016,7 +1013,7 @@ scoreBox: {
 
   contentGrid: {
     display: "grid",
-    gridTemplateColumns: "minmax(0, 1.6fr) minmax(330px, 0.8fr)",
+    gridTemplateColumns: "minmax(0, 1.6fr) minmax(300px, 0.8fr)",
     gap: "18px",
     alignItems: "start",
   },
@@ -1027,6 +1024,7 @@ scoreBox: {
     borderRadius: "26px",
     padding: "22px",
     boxShadow: "0 14px 32px rgba(15, 23, 42, 0.06)",
+    minWidth: 0,
   },
 
   sectionHeader: {
@@ -1035,6 +1033,7 @@ scoreBox: {
     gap: "12px",
     alignItems: "flex-start",
     marginBottom: "16px",
+    flexWrap: "wrap",
   },
 
   sectionTitle: {
@@ -1061,13 +1060,15 @@ scoreBox: {
   },
 
   chartInner: {
-    height: "390px",
+    height: "min(390px, 58vh)",
+    minHeight: "260px",
   },
 
   sideColumn: {
     display: "flex",
     flexDirection: "column",
     gap: "15px",
+    minWidth: 0,
   },
 
   panel: {
@@ -1076,6 +1077,7 @@ scoreBox: {
     borderRadius: "24px",
     padding: "18px",
     boxShadow: "0 14px 32px rgba(15, 23, 42, 0.06)",
+    minWidth: 0,
   },
 
   aiBadge: {
@@ -1083,11 +1085,12 @@ scoreBox: {
     borderRadius: "999px",
     fontSize: "11px",
     fontWeight: "950",
+    whiteSpace: "nowrap",
   },
 
   statusGrid: {
     display: "grid",
-    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+    gridTemplateColumns: "repeat(auto-fit, minmax(120px, 1fr))",
     gap: "10px",
   },
 
@@ -1135,5 +1138,6 @@ scoreBox: {
     borderBottom: "1px solid #f1f5f9",
     fontSize: "13px",
     color: "#64748b",
+    flexWrap: "wrap",
   },
 };

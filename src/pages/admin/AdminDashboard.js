@@ -357,10 +357,35 @@ const physicalDevices = devices.filter(
           <p style={styles.boxDesc}>Tính theo {history.length} bản ghi mới nhất.</p>
 
           <div style={styles.trendGrid}>
-            <TrendItem label="Nhiệt độ TB" value={trend.avgTemp} unit="°C" />
-            <TrendItem label="pH TB" value={trend.avgPh} unit="" />
-            <TrendItem label="Độ mặn TB" value={trend.avgSalinity} unit="‰" />
-            <TrendItem label="Bản ghi bất thường" value={trend.badCount} unit="" />
+            <TrendItem
+  label="Nhiệt độ TB"
+  value={trend.avgTemp}
+  unit="°C"
+/>
+
+<TrendItem
+  label="pH TB"
+  value={trend.avgPh}
+  unit=""
+/>
+
+<TrendItem
+  label="Độ mặn TB"
+  value={trend.avgSalinity}
+  unit="‰"
+/>
+
+<TrendItem
+  label="Oxy TB"
+  value={trend.avgDO}
+  unit="mg/L"
+/>
+
+<TrendItem
+  label="Bản ghi bất thường"
+  value={trend.badCount}
+  unit=""
+/>
           </div>
         </section>
 
@@ -547,12 +572,33 @@ function buildTrend(historyList) {
     return ["WARNING", "DANGER", "ANOMALY"].includes(status);
   }).length;
 
-  return {
-    avgTemp: avg("temperature"),
-    avgPh: avg("ph"),
-    avgSalinity: avg("salinity"),
-    badCount,
-  };
+ const avgDO = (() => {
+  const values = list
+    .map((item) =>
+      Number(
+        item.doValue ??
+        item.dissolvedOxygen ??
+        item.oxygen ??
+        item.do_value
+      )
+    )
+    .filter((value) => !Number.isNaN(value));
+
+  if (values.length === 0) return "--";
+
+  return (
+    values.reduce((sum, value) => sum + value, 0) /
+    values.length
+  ).toFixed(2);
+})();
+
+return {
+  avgTemp: avg("temperature"),
+  avgPh: avg("ph"),
+  avgSalinity: avg("salinity"),
+  avgDO,
+  badCount,
+};
 }
 
 function buildAlerts(latestSensor, historyList, devices = []) {
@@ -1161,19 +1207,23 @@ const styles = {
     boxShadow: "0 8px 22px rgba(15,23,42,0.045)",
   },
 
-  trendGrid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
-    gap: "12px",
-    marginTop: "16px",
-  },
+ trendGrid: {
+  display: "grid",
+  gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
+  gap: "12px",
+  marginTop: "16px",
+},
 
-  trendItem: {
-    background: "#f8fafc",
-    border: "1px solid #e2e8f0",
-    borderRadius: "14px",
-    padding: "14px",
-  },
+trendItem: {
+  background: "#f8fafc",
+  border: "1px solid #e2e8f0",
+  borderRadius: "14px",
+  padding: "14px",
+  minHeight: "86px",
+  display: "flex",
+  flexDirection: "column",
+  justifyContent: "space-between",
+},
 
   roleList: {
     display: "grid",

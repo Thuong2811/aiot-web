@@ -785,11 +785,11 @@ function getRelayPower(device) {
 }
 
 
-
 const styles = {
   page: {
     color: "#0f172a",
     paddingBottom: "32px",
+    width: "100%",
   },
 
   header: {
@@ -797,18 +797,20 @@ const styles = {
       "linear-gradient(135deg, rgba(15,23,42,1), rgba(15,118,110,0.92))",
     color: "white",
     borderRadius: "24px",
-    padding: "24px",
+    padding: "clamp(18px, 4vw, 24px)",
     display: "flex",
     justifyContent: "space-between",
     alignItems: "center",
     gap: "20px",
+    flexWrap: "wrap",
     boxShadow: "0 18px 36px rgba(15,23,42,0.14)",
   },
 
   title: {
     margin: 0,
-    fontSize: "28px",
+    fontSize: "clamp(23px, 4vw, 28px)",
     fontWeight: "900",
+    lineHeight: "1.2",
   },
 
   subtitle: {
@@ -824,6 +826,8 @@ const styles = {
     alignItems: "center",
     gap: "10px",
     flexShrink: 0,
+    flexWrap: "wrap",
+    justifyContent: "flex-end",
   },
 
   modeBadgeManual: {
@@ -833,6 +837,7 @@ const styles = {
     color: "white",
     fontSize: "12px",
     fontWeight: "900",
+    whiteSpace: "nowrap",
   },
 
   modeBadgeAuto: {
@@ -842,6 +847,7 @@ const styles = {
     color: "#15803d",
     fontSize: "12px",
     fontWeight: "900",
+    whiteSpace: "nowrap",
   },
 
   select: {
@@ -852,6 +858,7 @@ const styles = {
     background: "white",
     color: "#0f172a",
     fontWeight: "800",
+    maxWidth: "100%",
   },
 
   refreshButton: {
@@ -861,6 +868,8 @@ const styles = {
     padding: "11px 15px",
     borderRadius: "12px",
     fontWeight: "900",
+    cursor: "pointer",
+    whiteSpace: "nowrap",
   },
 
   errorBox: {
@@ -871,6 +880,7 @@ const styles = {
     color: "#b91c1c",
     borderRadius: "14px",
     fontWeight: "700",
+    lineHeight: "1.5",
   },
 
   infoBox: {
@@ -887,7 +897,7 @@ const styles = {
   summaryGrid: {
     marginTop: "16px",
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+    gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
     gap: "14px",
   },
 
@@ -900,18 +910,21 @@ const styles = {
     alignItems: "center",
     gap: "12px",
     boxShadow: "0 8px 22px rgba(15,23,42,0.045)",
+    minWidth: 0,
   },
 
   summaryMark: {
     width: "6px",
     height: "46px",
     borderRadius: "999px",
+    flexShrink: 0,
   },
 
   summaryValue: {
     fontSize: "20px",
     fontWeight: "900",
     lineHeight: "1.15",
+    wordBreak: "break-word",
   },
 
   summaryLabel: {
@@ -931,6 +944,7 @@ const styles = {
     justifyContent: "space-between",
     alignItems: "flex-start",
     gap: "18px",
+    flexWrap: "wrap",
     boxShadow: "0 8px 22px rgba(15,23,42,0.045)",
   },
 
@@ -943,7 +957,7 @@ const styles = {
 
   sensorTitle: {
     margin: 0,
-    fontSize: "19px",
+    fontSize: "clamp(17px, 3vw, 19px)",
     fontWeight: "900",
   },
 
@@ -979,6 +993,7 @@ const styles = {
     display: "flex",
     gap: "5px",
     alignItems: "center",
+    whiteSpace: "nowrap",
   },
 
   section: {
@@ -986,7 +1001,7 @@ const styles = {
     background: "white",
     border: "1px solid #e2e8f0",
     borderRadius: "22px",
-    padding: "22px",
+    padding: "clamp(16px, 3vw, 22px)",
     boxShadow: "0 8px 22px rgba(15,23,42,0.045)",
   },
 
@@ -996,11 +1011,12 @@ const styles = {
     alignItems: "flex-start",
     gap: "16px",
     marginBottom: "16px",
+    flexWrap: "wrap",
   },
 
   sectionTitle: {
     margin: 0,
-    fontSize: "20px",
+    fontSize: "clamp(18px, 3vw, 20px)",
     fontWeight: "900",
   },
 
@@ -1024,7 +1040,7 @@ const styles = {
 
   pumpGrid: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
+    gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
     gap: "14px",
   },
 
@@ -1033,6 +1049,7 @@ const styles = {
     border: "1px solid #e2e8f0",
     borderRadius: "18px",
     padding: "18px",
+    minWidth: 0,
   },
 
   pumpTop: {
@@ -1044,8 +1061,9 @@ const styles = {
 
   pumpName: {
     margin: 0,
-    fontSize: "18px",
+    fontSize: "clamp(16px, 3vw, 18px)",
     fontWeight: "900",
+    lineHeight: "1.25",
   },
 
   pumpRole: {
@@ -1066,7 +1084,7 @@ const styles = {
   metaGrid: {
     marginTop: "14px",
     display: "grid",
-    gridTemplateColumns: "1fr 1fr",
+    gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))",
     gap: "10px",
   },
 
@@ -1079,6 +1097,7 @@ const styles = {
     gap: "4px",
     color: "#64748b",
     fontSize: "12px",
+    minWidth: 0,
   },
 
   aiLockText: {
@@ -1089,6 +1108,7 @@ const styles = {
     color: "#475569",
     fontSize: "12px",
     fontWeight: "800",
+    lineHeight: "1.45",
   },
 
   techLockText: {
@@ -1099,6 +1119,7 @@ const styles = {
     color: "#c2410c",
     fontSize: "12px",
     fontWeight: "800",
+    lineHeight: "1.45",
   },
 
   controlButton: {
@@ -1109,6 +1130,7 @@ const styles = {
     padding: "12px",
     borderRadius: "13px",
     fontWeight: "900",
+    cursor: "pointer",
   },
 
   statusBadge: {
@@ -1116,6 +1138,7 @@ const styles = {
     borderRadius: "999px",
     fontSize: "11px",
     fontWeight: "900",
+    whiteSpace: "nowrap",
   },
 
   emptyState: {
@@ -1123,9 +1146,10 @@ const styles = {
     background: "white",
     border: "1px solid #e2e8f0",
     borderRadius: "20px",
-    padding: "34px",
+    padding: "clamp(24px, 5vw, 34px)",
     textAlign: "center",
     color: "#64748b",
     boxShadow: "0 8px 22px rgba(15,23,42,0.045)",
+    lineHeight: "1.6",
   },
 };

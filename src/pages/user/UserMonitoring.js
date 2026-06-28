@@ -1190,6 +1190,7 @@ const styles = {
   page: {
     color: "#0f172a",
     paddingBottom: "32px",
+    width: "100%",
   },
 
   pageHeader: {
@@ -1197,18 +1198,20 @@ const styles = {
       "linear-gradient(135deg, rgba(15,23,42,1), rgba(15,118,110,0.92))",
     color: "white",
     borderRadius: "24px",
-    padding: "24px",
+    padding: "clamp(18px, 4vw, 24px)",
     display: "flex",
     justifyContent: "space-between",
     gap: "18px",
     alignItems: "center",
+    flexWrap: "wrap",
     boxShadow: "0 16px 34px rgba(15,23,42,0.14)",
   },
 
   pageTitle: {
     margin: 0,
-    fontSize: "30px",
+    fontSize: "clamp(24px, 4vw, 30px)",
     fontWeight: "900",
+    lineHeight: "1.2",
   },
 
   pageSub: {
@@ -1216,6 +1219,7 @@ const styles = {
     color: "rgba(255,255,255,0.82)",
     fontSize: "14px",
     lineHeight: "1.6",
+    maxWidth: "760px",
   },
 
   headerMode: {
@@ -1232,6 +1236,7 @@ const styles = {
     color: "white",
     fontSize: "12px",
     fontWeight: "900",
+    whiteSpace: "nowrap",
   },
 
   modeBadgeAuto: {
@@ -1241,6 +1246,7 @@ const styles = {
     color: "#15803d",
     fontSize: "12px",
     fontWeight: "900",
+    whiteSpace: "nowrap",
   },
 
   modeButton: {
@@ -1249,6 +1255,8 @@ const styles = {
     padding: "11px 15px",
     borderRadius: "12px",
     fontWeight: "900",
+    cursor: "pointer",
+    whiteSpace: "nowrap",
   },
 
   errorBox: {
@@ -1259,21 +1267,23 @@ const styles = {
     color: "#b91c1c",
     borderRadius: "14px",
     fontWeight: "700",
+    lineHeight: "1.5",
   },
 
   topGrid: {
     marginTop: "18px",
     display: "grid",
-    gridTemplateColumns: "minmax(0, 1.55fr) minmax(260px, 0.45fr)",
+    gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
     gap: "18px",
   },
 
   statusBox: {
     background: "white",
-    padding: "24px",
+    padding: "clamp(18px, 4vw, 24px)",
     borderRadius: "22px",
     border: "1px solid #e2e8f0",
     boxShadow: "0 8px 22px rgba(15,23,42,0.045)",
+    minWidth: 0,
   },
 
   boxLabel: {
@@ -1284,8 +1294,9 @@ const styles = {
 
   statusTitle: {
     margin: "10px 0",
-    fontSize: "32px",
+    fontSize: "clamp(24px, 4vw, 32px)",
     fontWeight: "950",
+    lineHeight: "1.2",
   },
 
   statusDesc: {
@@ -1307,16 +1318,18 @@ const styles = {
 
   modeCard: {
     background: "white",
-    padding: "24px",
+    padding: "clamp(18px, 4vw, 24px)",
     borderRadius: "22px",
     border: "1px solid #e2e8f0",
     boxShadow: "0 8px 22px rgba(15,23,42,0.045)",
+    minWidth: 0,
   },
 
   modeTitle: {
     margin: "10px 0",
-    fontSize: "26px",
+    fontSize: "clamp(22px, 4vw, 26px)",
     fontWeight: "950",
+    lineHeight: "1.2",
   },
 
   modeDesc: {
@@ -1328,7 +1341,7 @@ const styles = {
 
   sensorGrid: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+    gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
     gap: "14px",
     marginTop: "18px",
   },
@@ -1341,22 +1354,24 @@ const styles = {
     boxShadow: "0 8px 22px rgba(15,23,42,0.045)",
     display: "grid",
     gap: "8px",
+    minWidth: 0,
   },
 
   mainGrid: {
     marginTop: "18px",
     display: "grid",
-    gridTemplateColumns: "1fr 1fr",
+    gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))",
     gap: "18px",
     alignItems: "start",
   },
 
   card: {
     background: "white",
-    padding: "22px",
+    padding: "clamp(18px, 4vw, 22px)",
     borderRadius: "22px",
     border: "1px solid #e2e8f0",
     boxShadow: "0 8px 22px rgba(15,23,42,0.045)",
+    minWidth: 0,
   },
 
   cardHeader: {
@@ -1366,8 +1381,9 @@ const styles = {
 
   cardTitle: {
     margin: 0,
-    fontSize: "20px",
+    fontSize: "clamp(18px, 3vw, 20px)",
     fontWeight: "900",
+    lineHeight: "1.25",
   },
 
   cardSub: {
@@ -1384,11 +1400,12 @@ const styles = {
     borderRadius: "12px",
     fontWeight: "900",
     whiteSpace: "nowrap",
+    cursor: "pointer",
   },
 
   measureGrid: {
     display: "grid",
-    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+    gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
     gap: "10px",
   },
 
@@ -1400,6 +1417,7 @@ const styles = {
     display: "flex",
     flexDirection: "column",
     justifyContent: "space-between",
+    minWidth: 0,
   },
 
   measureStatus: {
@@ -1411,6 +1429,7 @@ const styles = {
     color: "#334155",
     fontWeight: "700",
     fontSize: "14px",
+    lineHeight: "1.5",
   },
 
   fullActionButton: {
@@ -1422,15 +1441,17 @@ const styles = {
     borderRadius: "13px",
     fontWeight: "900",
     fontSize: "14px",
+    cursor: "pointer",
   },
 
   aiBox: {
     marginTop: "18px",
     background: "white",
-    padding: "22px",
+    padding: "clamp(18px, 4vw, 22px)",
     borderRadius: "22px",
     border: "1px solid #e2e8f0",
     boxShadow: "0 8px 22px rgba(15,23,42,0.045)",
+    minWidth: 0,
   },
 
   aiStatusBadge: {
@@ -1439,11 +1460,12 @@ const styles = {
     fontSize: "13px",
     fontWeight: "900",
     letterSpacing: "0.5px",
+    whiteSpace: "nowrap",
   },
 
   aiSummary: {
     display: "grid",
-    gridTemplateColumns: "1fr 1fr",
+    gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
     gap: "16px",
     marginTop: "16px",
   },
@@ -1453,6 +1475,7 @@ const styles = {
     border: "1px solid #e2e8f0",
     borderRadius: "16px",
     padding: "18px",
+    minWidth: 0,
   },
 
   aiInfoTitle: {
@@ -1472,7 +1495,7 @@ const styles = {
 
   aiDetailGrid: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+    gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
     gap: "12px",
     marginTop: "16px",
   },
@@ -1483,6 +1506,7 @@ const styles = {
     background: "#f8fafc",
     border: "1px solid #e2e8f0",
     boxShadow: "0 6px 16px rgba(15,23,42,0.04)",
+    minWidth: 0,
   },
 
   aiDetailTop: {
@@ -1491,6 +1515,7 @@ const styles = {
     alignItems: "center",
     gap: "10px",
     marginBottom: "12px",
+    flexWrap: "wrap",
   },
 
   aiDetailLabel: {
@@ -1552,6 +1577,7 @@ const styles = {
     borderRadius: "14px",
     border: "1px solid #bbf7d0",
     fontWeight: "700",
+    lineHeight: "1.5",
   },
 
   autoText: {
@@ -1567,7 +1593,7 @@ const styles = {
   futureBox: {
     marginTop: "18px",
     background: "white",
-    padding: "22px",
+    padding: "clamp(18px, 4vw, 22px)",
     borderRadius: "22px",
     border: "1px solid #e2e8f0",
     boxShadow: "0 8px 22px rgba(15,23,42,0.045)",
@@ -1575,65 +1601,72 @@ const styles = {
 
   futureGrid: {
     display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+    gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
     gap: "12px",
     marginTop: "16px",
   },
-autoProcessGrid: {
-  display: "grid",
-  gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
-  gap: "10px",
-},
 
-pumpGrid: {
-  display: "grid",
-  gridTemplateColumns: "1fr 1fr",
-  gap: "14px",
-},
+  autoProcessGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
+    gap: "10px",
+  },
 
-pumpCard: {
-  background: "#f8fafc",
-  padding: "18px",
-  borderRadius: "18px",
-  border: "1px solid #e2e8f0",
-},
+  pumpGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+    gap: "14px",
+  },
 
-pumpTop: {
-  display: "flex",
-  justifyContent: "space-between",
-  gap: "12px",
-  alignItems: "flex-start",
-},
+  pumpCard: {
+    background: "#f8fafc",
+    padding: "18px",
+    borderRadius: "18px",
+    border: "1px solid #e2e8f0",
+    minWidth: 0,
+  },
 
-pumpMeta: {
-  marginTop: "12px",
-  display: "flex",
-  justifyContent: "space-between",
-  gap: "10px",
-  color: "#64748b",
-  fontSize: "13px",
-},
+  pumpTop: {
+    display: "flex",
+    justifyContent: "space-between",
+    gap: "12px",
+    alignItems: "flex-start",
+    flexWrap: "wrap",
+  },
 
-aiLockText: {
-  marginTop: "14px",
-  padding: "11px",
-  borderRadius: "12px",
-  background: "#f1f5f9",
-  color: "#475569",
-  fontSize: "12px",
-  fontWeight: "800",
-  textAlign: "center",
-},
+  pumpMeta: {
+    marginTop: "12px",
+    display: "flex",
+    justifyContent: "space-between",
+    gap: "10px",
+    color: "#64748b",
+    fontSize: "13px",
+    flexWrap: "wrap",
+  },
 
-pumpButton: {
-  marginTop: "14px",
-  width: "100%",
-  border: "none",
-  color: "white",
-  padding: "11px 14px",
-  borderRadius: "12px",
-  fontWeight: "900",
-},
+  aiLockText: {
+    marginTop: "14px",
+    padding: "11px",
+    borderRadius: "12px",
+    background: "#f1f5f9",
+    color: "#475569",
+    fontSize: "12px",
+    fontWeight: "800",
+    textAlign: "center",
+    lineHeight: "1.45",
+  },
+
+  pumpButton: {
+    marginTop: "14px",
+    width: "100%",
+    border: "none",
+    color: "white",
+    padding: "11px 14px",
+    borderRadius: "12px",
+    fontWeight: "900",
+    cursor: "pointer",
+  },
+
   futureItem: {
     background: "#f8fafc",
     border: "1px solid #e2e8f0",
@@ -1641,5 +1674,6 @@ pumpButton: {
     padding: "14px",
     display: "grid",
     gap: "6px",
+    minWidth: 0,
   },
 };
