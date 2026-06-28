@@ -27,7 +27,7 @@ export default function AdminLayout({ children }) {
   const avatarLetter = adminName ? adminName.charAt(0).toUpperCase() : "A";
 
   const menuSystem = [
-    { path: "/admin/dashboard", name: "Dashboard", icon: "📊" },
+    { path: "/admin/dashboard", name: "Trang chủ", icon: "📊" },
     { path: "/admin/alerts", name: "Cảnh báo", icon: "🚨" },
     { path: "/admin/devices", name: "Thiết bị", icon: "📡" },
     { path: "/admin/users", name: "Người dùng", icon: "👥" },

@@ -1,15 +1,22 @@
 import { Link, useLocation } from "react-router-dom";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import UserChatBox from "./UserChatBox";
 import {
+  DEVICE_ID,
+  subscribeDeviceRealtime,
+} from "../api";
+
+import {
   getUserNotifications,
-  markUserNotificationsAsSeen
+  markUserNotificationsAsSeen,
+  mapUserNotification,
 } from "./userNotifications";
 
 export default function UserLayout({ children }) {
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const showNotificationsRef = useRef(false);
   const [userNotifications, setUserNotifications] = useState([]);
   const [dangerPondIds, setDangerPondIds] = useState([]);
 
@@ -48,24 +55,60 @@ const menuItems = [...menuMain, ...menuAccount];
     );
   }, [location.pathname]);
 
-  useEffect(() => {
-    const loadNotifications = async () => {
-      const result = await getUserNotifications();
+useEffect(() => {
+  let mounted = true;
 
-      setUserNotifications(result.notifications || []);
-      setDangerPondIds(result.currentDangerPondIds || []);
-    };
+  const loadNotifications = async () => {
+    const result = await getUserNotifications();
 
-    loadNotifications();
+    if (!mounted) return;
 
-    const timer = setInterval(loadNotifications, 30000);
+    setUserNotifications(result.notifications || []);
+    setDangerPondIds(result.currentDangerPondIds || []);
+  };
 
-    return () => clearInterval(timer);
-  }, []);
+  loadNotifications();
 
-  const handleToggleNotifications = () => {
-    const nextOpen = !showNotifications;
-    setShowNotifications(nextOpen);
+  const unsubscribe = subscribeDeviceRealtime(DEVICE_ID, {
+    onReading: (reading) => {
+      if (!mounted) return;
+
+      const alerts = buildReadingNotifications(reading).map((item) => ({
+  ...item,
+  read: showNotificationsRef.current,
+}));
+
+if (alerts.length === 0) return;
+
+setUserNotifications((prev) => {
+
+        const next = [...alerts, ...prev];
+        const unique = [];
+        const seen = new Set();
+
+        for (const item of next) {
+          if (seen.has(item.id)) continue;
+
+          seen.add(item.id);
+          unique.push(item);
+        }
+
+        return unique.slice(0, 20);
+      });
+    },
+  });
+
+  return () => {
+    mounted = false;
+    unsubscribe?.();
+  };
+}, []);
+
+const handleToggleNotifications = () => {
+  const nextOpen = !showNotifications;
+
+  setShowNotifications(nextOpen);
+  showNotificationsRef.current = nextOpen;
 
     if (nextOpen) {
       markUserNotificationsAsSeen({
@@ -322,6 +365,97 @@ const menuItems = [...menuMain, ...menuAccount];
       <UserChatBox />
     </div>
   );
+}
+function buildReadingNotifications(reading) {
+  if (!reading || reading.status === "NO_DATA") return [];
+
+  const deviceId = reading.deviceId || DEVICE_ID;
+  const readingId = reading.id || reading.latestReadingId || Date.now();
+  const time = reading.createdAt || reading.fullTime || "Vừa xong";
+
+  const notifications = [];
+
+  const temp = Number(reading.temperature);
+  const ph = Number(reading.ph);
+  const salinity = Number(reading.salinity);
+  const oxygen = Number(
+    reading.dissolvedOxygen ?? reading.oxygen ?? reading.doValue
+  );
+
+  if (!Number.isNaN(temp) && (temp < 18 || temp > 33)) {
+    notifications.push(makeReadingNotification({
+      alertType: temp > 33 ? "TEMP_HIGH" : "TEMP_LOW",
+      title: temp > 33 ? "Nhiệt độ cao" : "Nhiệt độ thấp",
+      message: `Nhiệt độ hiện tại ${temp.toFixed(2)}°C vượt ngưỡng an toàn.`,
+      deviceId,
+      readingId,
+      time,
+      level: "danger",
+    }));
+  }
+
+  if (!Number.isNaN(ph) && (ph < 7 || ph > 9)) {
+    notifications.push(makeReadingNotification({
+      alertType: ph > 9 ? "PH_HIGH" : "PH_LOW",
+      title: ph > 9 ? "pH cao" : "pH thấp",
+      message: `pH hiện tại ${ph.toFixed(2)} vượt ngưỡng an toàn.`,
+      deviceId,
+      readingId,
+      time,
+      level: "danger",
+    }));
+  }
+
+  if (!Number.isNaN(salinity) && (salinity < 5 || salinity > 35)) {
+    notifications.push(makeReadingNotification({
+      alertType: salinity > 35 ? "SALINITY_HIGH" : "SALINITY_LOW",
+      title: salinity > 35 ? "Độ mặn cao" : "Độ mặn thấp",
+      message: `Độ mặn hiện tại ${salinity.toFixed(2)}‰ vượt ngưỡng an toàn.`,
+      deviceId,
+      readingId,
+      time,
+      level: "danger",
+    }));
+  }
+
+  if (!Number.isNaN(oxygen) && oxygen < 3.5) {
+    notifications.push(makeReadingNotification({
+      alertType: "DO_LOW",
+      title: "Oxy hòa tan thấp",
+      message: `Oxy hòa tan hiện tại ${oxygen.toFixed(2)} mg/L thấp hơn ngưỡng an toàn.`,
+      deviceId,
+      readingId,
+      time,
+      level: "danger",
+    }));
+  }
+
+  return notifications;
+}
+
+function makeReadingNotification({
+  alertType,
+  title,
+  message,
+  deviceId,
+  readingId,
+  time,
+  level,
+}) {
+  return {
+    id: `${alertType}-${deviceId}-${readingId}`,
+    title: `Cảnh báo: ${title}`,
+    message: `${message} (Thiết bị: ${deviceId})`,
+    level,
+    time,
+    read: false,
+    link: `/user/monitoring?deviceId=${deviceId}`,
+    raw: {
+      alertType,
+      deviceId,
+      readingId,
+    },
+  };
 }
 
 const styles = {
@@ -685,18 +819,19 @@ const styles = {
     border: "2px solid white"
   },
 
-  notificationPanel: {
-    position: "absolute",
-    top: "48px",
-    right: 0,
-    width: "340px",
-    background: "white",
-    borderRadius: "18px",
-    border: "1px solid #e2e8f0",
-    boxShadow: "0 20px 45px rgba(15,23,42,0.18)",
-    zIndex: 50,
-    overflow: "hidden"
-  },
+notificationPanel: {
+  position: "absolute",
+  top: "48px",
+  right: 0,
+  width: "340px",
+  maxHeight: "420px",
+  overflowY: "auto",
+  background: "white",
+  borderRadius: "18px",
+  border: "1px solid #e2e8f0",
+  boxShadow: "0 20px 45px rgba(15,23,42,0.18)",
+  zIndex: 50,
+},
 
   notificationHeader: {
     padding: "15px 16px",

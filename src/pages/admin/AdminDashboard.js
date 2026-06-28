@@ -5,13 +5,18 @@ import {
   DEVICE_ID,
   getUsers,
   getDevices,
+  getPonds,
   getSensorData,
   getSensorHistory,
 } from "../../api";
 
 export default function AdminDashboard() {
+  
   const [users, setUsers] = useState([]);
   const [devices, setDevices] = useState([]);
+  const [ponds, setPonds] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState("");
   const [latestAlerts, setLatestAlerts] = useState([]);
   const [sensor, setSensor] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(new Date());
@@ -19,56 +24,79 @@ export default function AdminDashboard() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
-  const load = useCallback(async ({ showLoading = false } = {}) => {
-    try {
-      showLoading ? setLoading(true) : setRefreshing(true);
-      setError("");
+const load = useCallback(async ({ showLoading = false } = {}) => {
+  try {
+    showLoading ? setLoading(true) : setRefreshing(true);
+    setError("");
 
-      const [userList, deviceList, latestSensor, historyList] =
-        await Promise.all([
-          getUsers().catch(() => []),
-          getDevices().catch(() => []),
-          getSensorData(DEVICE_ID).catch(() => null),
-          getSensorHistory(50, DEVICE_ID).catch(() => []),
-        ]);
+    const [userList, deviceList, pondList] = await Promise.all([
+      getUsers().catch(() => []),
+      getDevices().catch(() => []),
+      getPonds().catch(() => []),
+    ]);
 
-      const safeUsers = Array.isArray(userList) ? userList : [];
-      const safeDevices = Array.isArray(deviceList) ? deviceList : [];
-      const safeHistory = Array.isArray(historyList) ? historyList : [];
+    const safeUsers = Array.isArray(userList) ? userList : [];
+    const safeDevices = normalizeDeviceList(
+      Array.isArray(deviceList) ? deviceList : []
+    );
+    const safePonds = Array.isArray(pondList) ? pondList : [];
 
-      setUsers(safeUsers);
-      setDevices(normalizeDeviceList(safeDevices));
-      setSensor(latestSensor || null);
-      setLatestAlerts(
-  buildAlerts(latestSensor, safeHistory, safeDevices).slice(0, 5)
-);
-      setLastUpdated(new Date());
-    } catch (err) {
-      console.error("Lỗi AdminDashboard:", err);
-      setError(err.message || "Không tải được dữ liệu dashboard.");
-    } finally {
-  setLoading(false);
-  setRefreshing(false);
-}
-}, []);
+    const sensorDevices = safeDevices.filter(
+      (device) => device.group === "sensor" || device.type === "Sensor"
+    );
+
+    const currentDeviceId =
+      selectedDeviceId ||
+      sensorDevices[0]?.backendDeviceId ||
+      sensorDevices[0]?.deviceId ||
+      DEVICE_ID;
+
+    if (!selectedDeviceId && currentDeviceId) {
+      setSelectedDeviceId(currentDeviceId);
+    }
+
+    const [latestSensor, historyList] = await Promise.all([
+      getSensorData(currentDeviceId).catch(() => null),
+      getSensorHistory(50, currentDeviceId).catch(() => []),
+    ]);
+
+    const safeHistory = Array.isArray(historyList) ? historyList : [];
+
+    setUsers(safeUsers);
+    setDevices(safeDevices);
+    setPonds(safePonds);
+    setSensor(latestSensor || null);
+    setHistory(safeHistory);
+    setLatestAlerts(
+      buildAlerts(latestSensor, safeHistory, safeDevices).slice(0, 5)
+    );
+    setLastUpdated(new Date());
+  } catch (err) {
+    console.error("Lỗi AdminDashboard:", err);
+    setError(err.message || "Không tải được dữ liệu dashboard.");
+  } finally {
+    setLoading(false);
+    setRefreshing(false);
+  }
+}, [selectedDeviceId]);
 
   useEffect(() => {
     load({ showLoading: true });
-
-    const interval = setInterval(() => {
-      load({ showLoading: false });
-    }, 5000);
-
+    const interval = setInterval(() => load({ showLoading: false }), 5000);
     return () => clearInterval(interval);
   }, [load]);
 
   const stats = useMemo(() => {
     const onlineDevices = devices.filter((d) => d.status === "online");
+    const offlineDevices = devices.filter((d) => d.status !== "online");
+
     const dangerAlerts = latestAlerts.filter((a) => a.type === "danger");
     const warningAlerts = latestAlerts.filter((a) => a.type === "warning");
 
     const pendingUsers = users.filter((user) => {
-      const status = String(user.status || user.accountStatus || "").toUpperCase();
+      const status = String(
+        user.status || user.accountStatus || user.approvalStatus || ""
+      ).toUpperCase();
 
       return (
         status === "PENDING" ||
@@ -78,40 +106,58 @@ export default function AdminDashboard() {
       );
     });
 
+    const roleCount = users.reduce(
+      (acc, user) => {
+        const role = String(user.role || "USER").toUpperCase();
+        if (role === "ADMIN") acc.admin += 1;
+        else if (role === "TECHNICIAN") acc.technician += 1;
+        else acc.user += 1;
+        return acc;
+      },
+      { admin: 0, technician: 0, user: 0 }
+    );
+
     return {
       users: users.length,
+      ponds: ponds.length,
       devices: devices.length,
       online: onlineDevices.length,
-      offline: devices.length - onlineDevices.length,
+      offline: offlineDevices.length,
       alerts: latestAlerts.length,
       danger: dangerAlerts.length,
       warning: warningAlerts.length,
       pending: pendingUsers.length,
+      roleCount,
+      offlineDevices,
+      pendingUsers,
     };
-  }, [users, devices, latestAlerts]);
-
+  }, [users, devices, ponds, latestAlerts]);
+const physicalDevices = devices.filter(
+  (device) => device.group === "sensor" || device.type === "Sensor"
+);
   const finalStatus = getFinalStatus(sensor);
   const systemType = getTypeFromStatus(finalStatus, stats);
   const systemStatus = toUserStatus(finalStatus, stats);
   const systemColor = getStatusColor(systemType);
   const systemMessage = getSystemMessage(systemType, sensor);
   const actionText = getSmartRecommendation(sensor, systemType);
+
   const currentPondName = getPondNameByDeviceId(
-  sensor?.deviceId || DEVICE_ID,
-  devices
-);
+    sensor?.deviceId || DEVICE_ID,
+    devices
+  );
+
+  const trend = buildTrend(history);
 
   return (
     <div style={styles.page}>
       <div style={styles.hero}>
         <div>
           <span style={styles.kicker}>Admin Dashboard</span>
-
-          <h2 style={styles.title}>Tổng quan hệ thống AIoT</h2>
-
+          <h2 style={styles.title}>Trung tâm quản trị hệ thống AIoT</h2>
           <p style={styles.subtitle}>
-            Theo dõi người dùng, thiết bị, dữ liệu cảm biến và cảnh báo môi
-            trường ao nuôi theo thời gian gần nhất.
+            Theo dõi ao nuôi, thiết bị, người dùng, dữ liệu cảm biến và cảnh báo
+            môi trường theo thời gian gần nhất.
           </p>
         </div>
 
@@ -119,9 +165,8 @@ export default function AdminDashboard() {
           <div
             style={{
               ...styles.systemBadge,
-              background: `${systemColor}18`,
-              color: "white",
-              borderColor: "rgba(255,255,255,0.25)",
+              background: `${systemColor}22`,
+              borderColor: "rgba(255,255,255,0.28)",
             }}
           >
             {systemStatus}
@@ -143,6 +188,38 @@ export default function AdminDashboard() {
       </div>
 
       {error && <div style={styles.errorBox}>{error}</div>}
+            <div style={styles.filterBox}>
+  <div>
+    <p style={styles.overviewLabel}>Chọn ao / thiết bị cần xem</p>
+    <h3 style={styles.filterTitle}>Dữ liệu môi trường theo từng ao</h3>
+  </div>
+
+  <select
+    style={styles.select}
+    value={selectedDeviceId}
+    onChange={(e) => setSelectedDeviceId(e.target.value)}
+  >
+    {physicalDevices.map((device) => {
+      const deviceId = device.backendDeviceId || device.deviceId;
+      const pondName = device.pondName || device.pond || "Ao chưa xác định";
+
+      return (
+        <option key={deviceId} value={deviceId}>
+          {pondName} - {device.name || deviceId}
+        </option>
+      );
+    })}
+  </select>
+</div>
+      <div style={styles.grid}>
+        <Card title="Người dùng" value={stats.users} icon="👥" color="#2563eb" />
+        <Card title="Ao nuôi" value={stats.ponds} icon="🦐" color="#0f766e" />
+        <Card title="Thiết bị" value={stats.devices} icon="📡" color="#0891b2" />
+        <Card title="Online" value={stats.online} icon="🟢" color="#16a34a" />
+        <Card title="Offline" value={stats.offline} icon="🔴" color="#dc2626" />
+        <Card title="Cảnh báo" value={stats.alerts} icon="⚠️" color="#d97706" />
+        <Card title="Chờ duyệt" value={stats.pending} icon="📝" color="#7c3aed" />
+      </div>
 
       <div
         style={{
@@ -152,32 +229,23 @@ export default function AdminDashboard() {
       >
         <div>
           <p style={styles.overviewLabel}>Trạng thái hệ thống</p>
-
           <h2 style={{ ...styles.overviewTitle, color: systemColor }}>
             {systemMessage}
           </h2>
-
           <p style={styles.overviewDesc}>
-  Cập nhật lúc {lastUpdated.toLocaleTimeString("vi-VN")}
-  {" • "}
-  {currentPondName}
-  {" • Thiết bị "}
-  {sensor?.deviceId || DEVICE_ID}
-</p>
+            Cập nhật lúc {lastUpdated.toLocaleTimeString("vi-VN")}
+            {" • "}
+            {currentPondName}
+            {" • Thiết bị "}
+            {sensor?.deviceId || DEVICE_ID}
+          </p>
         </div>
 
         <div style={styles.quickInfo}>
           <QuickInfo label="Thiết bị online" value={stats.online} />
-          <QuickInfo label="Cảnh báo" value={stats.danger + stats.warning} />
+          <QuickInfo label="Thiết bị offline" value={stats.offline} />
+          <QuickInfo label="Cảnh báo nguy hiểm" value={stats.danger} />
         </div>
-      </div>
-
-      <div style={styles.grid}>
-        <Card title="Người dùng" value={stats.users} icon="👥" color="#2563eb" />
-        <Card title="Thiết bị" value={stats.devices} icon="⚙️" color="#0891b2" />
-        <Card title="Online" value={stats.online} icon="🟢" color="#16a34a" />
-        <Card title="Cảnh báo" value={stats.alerts} icon="⚠️" color="#d97706" />
-        <Card title="Chờ duyệt" value={stats.pending} icon="📝" color="#7c3aed" />
       </div>
 
       <div style={styles.contentGrid}>
@@ -185,11 +253,8 @@ export default function AdminDashboard() {
           <div style={styles.boxHeader}>
             <div>
               <h3 style={styles.boxTitle}>Chỉ số môi trường hiện tại</h3>
-              <p style={styles.boxDesc}>
-  Dữ liệu mới nhất từ {currentPondName}.
-</p>
+              <p style={styles.boxDesc}>Dữ liệu mới nhất từ {currentPondName}.</p>
             </div>
-
             <span style={styles.timePill}>{sensor?.time || "--:--:--"}</span>
           </div>
 
@@ -202,21 +267,18 @@ export default function AdminDashboard() {
                   unit="°C"
                   status={getSensorStatus("temperature", sensor.temperature)}
                 />
-
                 <SensorItem
                   label="pH"
                   value={sensor.ph}
                   unit=""
                   status={getSensorStatus("ph", sensor.ph)}
                 />
-
                 <SensorItem
                   label="Độ mặn"
                   value={sensor.salinity}
                   unit="‰"
                   status={getSensorStatus("salinity", sensor.salinity)}
                 />
-
                 <SensorItem
                   label="Oxy hòa tan"
                   value={getDOValue(sensor)}
@@ -227,12 +289,14 @@ export default function AdminDashboard() {
 
               <div style={styles.aiSummaryBox}>
                 <h4 style={styles.aiSummaryTitle}>Kết quả đánh giá mới nhất</h4>
-
                 <div style={styles.aiGrid}>
                   <AIBadge label="Ngưỡng" value={sensor.ruleStatus} />
                   <AIBadge label="Bất thường" value={sensor.anomalyStatus} />
                   <AIBadge label="AI" value={sensor.mlStatus} />
-                  <AIBadge label="Kết luận" value={sensor.finalStatus || sensor.status} />
+                  <AIBadge
+                    label="Kết luận"
+                    value={sensor.finalStatus || sensor.status}
+                  />
                 </div>
 
                 <p style={styles.aiMessage}>
@@ -272,14 +336,13 @@ export default function AdminDashboard() {
                     >
                       {alert.type === "danger" ? "Nguy hiểm" : "Cần theo dõi"}
                     </span>
-
                     <small style={styles.timeText}>{alert.time}</small>
                   </div>
 
                   <p style={styles.alertText}>
-                    <strong>{alert.pond || "Ao 1"}</strong> - {alert.alert}
+                    <strong>{alert.pond || "Ao chưa xác định"}</strong> -{" "}
+                    {alert.alert}
                   </p>
-
                   <p style={styles.suggestion}>{alert.action}</p>
                 </div>
               ))}
@@ -290,35 +353,75 @@ export default function AdminDashboard() {
 
       <div style={styles.bottomGrid}>
         <section style={styles.smallBox}>
-          <h3 style={styles.boxTitle}>Trạng thái thiết bị</h3>
+          <h3 style={styles.boxTitle}>Xu hướng dữ liệu gần đây</h3>
+          <p style={styles.boxDesc}>Tính theo {history.length} bản ghi mới nhất.</p>
 
-          <div style={styles.progressRow}>
-            <span>Online</span>
-            <strong>{stats.online}</strong>
-          </div>
-
-          <div style={styles.progressBar}>
-            <div
-              style={{
-                ...styles.progressFill,
-                width:
-                  stats.devices === 0
-                    ? "0%"
-                    : `${(stats.online / stats.devices) * 100}%`,
-              }}
-            />
-          </div>
-
-          <div style={styles.progressFooter}>
-            <span>Tổng: {stats.devices}</span>
-            <span>Offline: {stats.offline}</span>
+          <div style={styles.trendGrid}>
+            <TrendItem label="Nhiệt độ TB" value={trend.avgTemp} unit="°C" />
+            <TrendItem label="pH TB" value={trend.avgPh} unit="" />
+            <TrendItem label="Độ mặn TB" value={trend.avgSalinity} unit="‰" />
+            <TrendItem label="Bản ghi bất thường" value={trend.badCount} unit="" />
           </div>
         </section>
 
         <section style={styles.smallBox}>
-          <h3 style={styles.boxTitle}>Gợi ý vận hành</h3>
+          <h3 style={styles.boxTitle}>Cơ cấu tài khoản</h3>
 
-          <p style={getRecommendStyle(systemType)}>{actionText}</p>
+          <div style={styles.roleList}>
+            <RoleRow label="Admin" value={stats.roleCount.admin} />
+            <RoleRow label="Technician" value={stats.roleCount.technician} />
+            <RoleRow label="User" value={stats.roleCount.user} />
+          </div>
+        </section>
+      </div>
+
+      <div style={styles.bottomGrid}>
+        <section style={styles.smallBox}>
+  <h3 style={styles.boxTitle}>Danh sách thiết bị hệ thống</h3>
+
+  {physicalDevices.length === 0 ? (
+    <EmptyState text="Chưa có thiết bị trong hệ thống." />
+  ) : (
+    <div style={styles.simpleList}>
+      {physicalDevices.map((device) => (
+        <div key={device.id || device.deviceId} style={styles.simpleItem}>
+          <div>
+            <strong>{device.name || device.deviceId}</strong>
+            <br />
+            <span>{device.pondName || device.pond || "Ao chưa xác định"}</span>
+          </div>
+
+          <span
+            style={{
+              ...styles.deviceStatus,
+              background:
+                device.status === "online" ? "#dcfce7" : "#fee2e2",
+              color: device.status === "online" ? "#166534" : "#b91c1c",
+            }}
+          >
+            {device.status === "online" ? "Online" : "Offline"}
+          </span>
+        </div>
+      ))}
+    </div>
+  )}
+</section>
+
+        <section style={styles.smallBox}>
+          <h3 style={styles.boxTitle}>User chờ duyệt</h3>
+
+          {stats.pendingUsers.length === 0 ? (
+            <EmptyState text="Không có tài khoản chờ duyệt." />
+          ) : (
+            <div style={styles.simpleList}>
+              {stats.pendingUsers.slice(0, 5).map((user) => (
+                <div key={user.id || user.username} style={styles.simpleItem}>
+                  <strong>{user.fullName || user.name || user.username}</strong>
+                  <span>{user.email || "Chưa có email"}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       </div>
 
@@ -333,7 +436,6 @@ function Card({ title, value, icon, color }) {
       <div style={{ ...styles.cardIcon, background: `${color}18`, color }}>
         {icon}
       </div>
-
       <div>
         <p style={styles.cardTitle}>{title}</p>
         <h3 style={{ ...styles.value, color }}>{value}</h3>
@@ -358,7 +460,6 @@ function SensorItem({ label, value, unit, status }) {
     <div style={styles.sensorItem}>
       <div>
         <p style={styles.sensorLabel}>{label}</p>
-
         <h3 style={styles.sensorValue}>
           {formatNumber(value)} <span>{unit}</span>
         </h3>
@@ -383,10 +484,27 @@ function AIBadge({ label, value }) {
   return (
     <div style={styles.aiBadgeBox}>
       <span>{label}</span>
+      <strong style={{ color: getAIColor(status) }}>{toAIText(status)}</strong>
+    </div>
+  );
+}
 
-      <strong style={{ color: getAIColor(status) }}>
-        {toAIText(status)}
+function TrendItem({ label, value, unit }) {
+  return (
+    <div style={styles.trendItem}>
+      <p>{label}</p>
+      <strong>
+        {value} {unit}
       </strong>
+    </div>
+  );
+}
+
+function RoleRow({ label, value }) {
+  return (
+    <div style={styles.roleRow}>
+      <span>{label}</span>
+      <strong>{value}</strong>
     </div>
   );
 }
@@ -407,6 +525,34 @@ function normalizeDeviceList(list) {
     ...device,
     status: normalizeConnectionStatus(device.status || device.connectionStatus),
   }));
+}
+
+function buildTrend(historyList) {
+  const list = Array.isArray(historyList) ? historyList : [];
+
+  const avg = (key) => {
+    const values = list
+      .map((item) => Number(item[key]))
+      .filter((value) => !Number.isNaN(value));
+
+    if (values.length === 0) return "--";
+
+    return (values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(
+      2
+    );
+  };
+
+  const badCount = list.filter((item) => {
+    const status = String(item.finalStatus || item.status || "").toUpperCase();
+    return ["WARNING", "DANGER", "ANOMALY"].includes(status);
+  }).length;
+
+  return {
+    avgTemp: avg("temperature"),
+    avgPh: avg("ph"),
+    avgSalinity: avg("salinity"),
+    badCount,
+  };
 }
 
 function buildAlerts(latestSensor, historyList, devices = []) {
@@ -438,11 +584,7 @@ function mapReadingToAlert(item, fallbackId, devices = []) {
   if (!["WARNING", "DANGER", "ANOMALY"].includes(finalStatus)) return null;
 
   const rawTime =
-    item.createdAt ||
-    item.updatedAt ||
-    item.timestamp ||
-    item.measuredAt ||
-    new Date();
+    item.createdAt || item.updatedAt || item.timestamp || item.measuredAt || new Date();
 
   const date = new Date(rawTime);
   const validDate = Number.isNaN(date.getTime()) ? new Date() : date;
@@ -463,13 +605,11 @@ function mapReadingToAlert(item, fallbackId, devices = []) {
     rawTime: validDate.getTime(),
   };
 }
+
 function getPondNameByDeviceId(deviceId, devices = [], sensorData = {}) {
   const matchedDevice = devices.find((device) => {
     const currentDeviceId =
-      device.backendDeviceId ||
-      device.deviceId ||
-      device.raw?.deviceId ||
-      "";
+      device.backendDeviceId || device.deviceId || device.raw?.deviceId || "";
 
     return String(currentDeviceId) === String(deviceId);
   });
@@ -496,11 +636,13 @@ function getTypeFromStatus(status, stats = {}) {
   const value = String(status || "").toUpperCase();
 
   if (value === "DANGER" || stats.danger > 0) return "danger";
+
   if (value === "WARNING" || value === "ANOMALY" || stats.warning > 0) {
     return "warning";
   }
 
   if (value === "NO_DATA") return "no_data";
+
   return "normal";
 }
 
@@ -514,7 +656,7 @@ function toUserStatus(status, stats = {}) {
   return "Ổn định";
 }
 
-function getSystemMessage(type, sensor) {
+function getSystemMessage(type) {
   if (type === "danger") return "Có cảnh báo nguy hiểm cần xử lý.";
   if (type === "warning") return "Có chỉ số môi trường cần theo dõi.";
   if (type === "no_data") return "Chưa có dữ liệu cảm biến mới nhất.";
@@ -658,14 +800,6 @@ function toSensorText(status) {
   return "Ổn định";
 }
 
-function getRecommendStyle(type) {
-  if (type === "danger") return styles.recommendDanger;
-  if (type === "warning") return styles.recommendWarning;
-  if (type === "no_data") return styles.recommendWarning;
-
-  return styles.recommendNormal;
-}
-
 function getDOValue(data) {
   if (!data) return null;
 
@@ -736,6 +870,7 @@ const styles = {
     border: "1px solid transparent",
     fontWeight: "900",
     fontSize: "13px",
+    color: "white",
   },
 
   refreshButton: {
@@ -755,6 +890,46 @@ const styles = {
     color: "#b91c1c",
     borderRadius: "14px",
     fontWeight: "700",
+  },
+
+  grid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(155px, 1fr))",
+    gap: "14px",
+    marginBottom: "18px",
+  },
+
+  card: {
+    background: "white",
+    padding: "16px",
+    borderRadius: "18px",
+    border: "1px solid #e2e8f0",
+    boxShadow: "0 8px 22px rgba(15,23,42,0.045)",
+    display: "flex",
+    alignItems: "center",
+    gap: "12px",
+  },
+
+  cardIcon: {
+    width: "48px",
+    height: "48px",
+    borderRadius: "15px",
+    display: "grid",
+    placeItems: "center",
+    fontSize: "24px",
+  },
+
+  cardTitle: {
+    margin: 0,
+    color: "#64748b",
+    fontSize: "13px",
+    fontWeight: "800",
+  },
+
+  value: {
+    margin: "4px 0 0",
+    fontSize: "26px",
+    fontWeight: "950",
   },
 
   overviewBox: {
@@ -803,46 +978,6 @@ const styles = {
     padding: "14px",
     minWidth: "120px",
     textAlign: "center",
-  },
-
-  grid: {
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
-    gap: "14px",
-    marginBottom: "18px",
-  },
-
-  card: {
-    background: "white",
-    padding: "16px",
-    borderRadius: "18px",
-    border: "1px solid #e2e8f0",
-    boxShadow: "0 8px 22px rgba(15,23,42,0.045)",
-    display: "flex",
-    alignItems: "center",
-    gap: "12px",
-  },
-
-  cardIcon: {
-    width: "48px",
-    height: "48px",
-    borderRadius: "15px",
-    display: "grid",
-    placeItems: "center",
-    fontSize: "24px",
-  },
-
-  cardTitle: {
-    margin: 0,
-    color: "#64748b",
-    fontSize: "13px",
-    fontWeight: "800",
-  },
-
-  value: {
-    margin: "4px 0 0",
-    fontSize: "26px",
-    fontWeight: "950",
   },
 
   contentGrid: {
@@ -1026,57 +1161,50 @@ const styles = {
     boxShadow: "0 8px 22px rgba(15,23,42,0.045)",
   },
 
-  progressRow: {
+  trendGrid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
+    gap: "12px",
+    marginTop: "16px",
+  },
+
+  trendItem: {
+    background: "#f8fafc",
+    border: "1px solid #e2e8f0",
+    borderRadius: "14px",
+    padding: "14px",
+  },
+
+  roleList: {
+    display: "grid",
+    gap: "12px",
+    marginTop: "16px",
+  },
+
+  roleRow: {
     display: "flex",
     justifyContent: "space-between",
-    marginTop: "18px",
+    padding: "13px 14px",
+    background: "#f8fafc",
+    border: "1px solid #e2e8f0",
+    borderRadius: "14px",
+  },
+
+  simpleList: {
+    display: "grid",
+    gap: "10px",
+    marginTop: "14px",
+  },
+
+  simpleItem: {
+    display: "flex",
+    justifyContent: "space-between",
+    gap: "12px",
+    padding: "13px 14px",
+    background: "#f8fafc",
+    border: "1px solid #e2e8f0",
+    borderRadius: "14px",
     color: "#334155",
-  },
-
-  progressBar: {
-    height: "12px",
-    background: "#e2e8f0",
-    borderRadius: "999px",
-    overflow: "hidden",
-    marginTop: "10px",
-  },
-
-  progressFill: {
-    height: "100%",
-    background: "#16a34a",
-    borderRadius: "999px",
-  },
-
-  progressFooter: {
-    display: "flex",
-    justifyContent: "space-between",
-    marginTop: "10px",
-    color: "#64748b",
-    fontSize: "14px",
-  },
-
-  recommendDanger: {
-    color: "#b91c1c",
-    background: "#fee2e2",
-    padding: "15px",
-    borderRadius: "14px",
-    lineHeight: "1.6",
-  },
-
-  recommendWarning: {
-    color: "#92400e",
-    background: "#fef3c7",
-    padding: "15px",
-    borderRadius: "14px",
-    lineHeight: "1.6",
-  },
-
-  recommendNormal: {
-    color: "#166534",
-    background: "#dcfce7",
-    padding: "15px",
-    borderRadius: "14px",
-    lineHeight: "1.6",
   },
 
   empty: {
@@ -1090,7 +1218,42 @@ const styles = {
     fontSize: "34px",
     marginBottom: "8px",
   },
+filterBox: {
+  background: "white",
+  padding: "18px 22px",
+  borderRadius: "20px",
+  border: "1px solid #e2e8f0",
+  boxShadow: "0 8px 22px rgba(15,23,42,0.045)",
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  gap: "16px",
+  marginBottom: "18px",
+},
 
+filterTitle: {
+  margin: "6px 0 0",
+  fontSize: "20px",
+  fontWeight: "900",
+},
+
+select: {
+  minWidth: "260px",
+  padding: "12px 14px",
+  borderRadius: "12px",
+  border: "1px solid #cbd5e1",
+  fontWeight: "800",
+  color: "#0f172a",
+  background: "white",
+},
+
+deviceStatus: {
+  padding: "7px 11px",
+  borderRadius: "999px",
+  fontWeight: "900",
+  fontSize: "12px",
+  alignSelf: "center",
+},
   loadingText: {
     marginTop: "14px",
     color: "#64748b",

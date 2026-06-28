@@ -12,6 +12,7 @@ import {
   measureNow,
   getCurrentMeasurement,
   getCurrentSalinityCorrection,
+  subscribeDeviceRealtime,
 } from "../../api";
 // const RELAY_UI_STATE_KEY = "user_control_relay_state";
 
@@ -68,7 +69,32 @@ export default function UserMonitoring() {
   const [error, setError] = useState("");
 
   const autoMode = operationMode === "AI_AUTO";
+  const syncCyclesAndDevices = async () => {
+    try {
+      const measurement = await getCurrentMeasurement(DEVICE_ID);
+      setMeasurementCycle(measurement || null);
 
+      if (measurement?.status) {
+        setMeasurementStep(getMeasurementText(measurement.status));
+      }
+    } catch {
+      setMeasurementCycle(null);
+    }
+
+    try {
+      const salinity = await getCurrentSalinityCorrection(DEVICE_ID);
+      setSalinityCycle(salinity || null);
+    } catch {
+      setSalinityCycle(null);
+    }
+
+    try {
+      const deviceList = await getDevices();
+      setDevices(normalizeDevices(deviceList));
+    } catch {
+      setDevices(createFallbackDevices());
+    }
+  };
   const load = async () => {
     try {
       setError("");
@@ -114,13 +140,63 @@ export default function UserMonitoring() {
     }
   };
 
-  useEffect(() => {
-    load();
+useEffect(() => {
+  let mounted = true;
 
-    const interval = setInterval(load, 5000);
+  const loadInitial = async () => {
+    if (!mounted) return;
+    await load();
+  };
 
-    return () => clearInterval(interval);
-  }, []);
+  loadInitial();
+
+  const unsubscribe = subscribeDeviceRealtime(DEVICE_ID, {
+    onConnected: () => {
+      console.log("UserMonitoring đã kết nối WebSocket");
+    },
+
+    onReading: async (sensorData) => {
+      if (!mounted) return;
+
+      console.log("Realtime monitoring reading:", sensorData);
+
+      setData(sensorData || {});
+
+      try {
+        const measurement = await getCurrentMeasurement(DEVICE_ID);
+        setMeasurementCycle(measurement || null);
+
+        if (measurement?.status) {
+          setMeasurementStep(getMeasurementText(measurement.status));
+        }
+      } catch {
+        setMeasurementCycle(null);
+      }
+    },
+
+    onRelays: async (relayData) => {
+      if (!mounted) return;
+
+      console.log("Realtime monitoring relays:", relayData);
+
+      try {
+        const deviceList = await getDevices();
+        setDevices(normalizeDevices(deviceList));
+      } catch (err) {
+        console.error("Không cập nhật được relay realtime:", err);
+      }
+    },
+
+    onAlert: (alert) => {
+      console.log("Realtime monitoring alert:", alert);
+    },
+  });
+
+  return () => {
+    mounted = false;
+    unsubscribe?.();
+  };
+}, []);
 useEffect(() => {
   const syncOperationModeOnce = async () => {
     try {

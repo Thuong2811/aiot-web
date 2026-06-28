@@ -1,7 +1,12 @@
 // src/pages/user/UserDashboard.js
 
 import { useEffect, useMemo, useState } from "react";
-import { getSensorData, getAIResult } from "../../api";
+import {
+  DEVICE_ID,
+  getSensorData,
+  getAIResult,
+  subscribeDeviceRealtime,
+} from "../../api";
 
 import {
   Chart as ChartJS,
@@ -42,60 +47,64 @@ export default function UserDashboard() {
       makeDataset("DO", "#7c3aed"),
     ],
   });
+  const applySensorData = async (sensorData) => {
+    const aiResult = await getAIResult(sensorData);
 
-  useEffect(() => {
+    setData(sensorData || null);
+    setAI(aiResult || null);
+    setLastUpdated(new Date());
+
+    if (sensorData && sensorData.status !== "NO_DATA") {
+      const time = new Date().toLocaleTimeString("vi-VN");
+
+      setChartData((prev) => ({
+        labels: [...prev.labels, time].slice(-10),
+        datasets: [
+          {
+            ...prev.datasets[0],
+            data: [
+              ...prev.datasets[0].data,
+              toChartValue(sensorData.temperature),
+            ].slice(-10),
+          },
+          {
+            ...prev.datasets[1],
+            data: [
+              ...prev.datasets[1].data,
+              toChartValue(sensorData.ph),
+            ].slice(-10),
+          },
+          {
+            ...prev.datasets[2],
+            data: [
+              ...prev.datasets[2].data,
+              toChartValue(sensorData.salinity),
+            ].slice(-10),
+          },
+          {
+            ...prev.datasets[3],
+            data: [
+              ...prev.datasets[3].data,
+              toChartValue(getDOValue(sensorData)),
+            ].slice(-10),
+          },
+        ],
+      }));
+    }
+  };
+    useEffect(() => {
     let mounted = true;
 
-    const loadDashboard = async () => {
+    const loadInitialData = async () => {
       try {
         setLoading(true);
         setErrorMessage("");
 
-        const sensorData = await getSensorData();
-        const aiResult = await getAIResult(sensorData);
+        const sensorData = await getSensorData(DEVICE_ID);
 
         if (!mounted) return;
 
-        setData(sensorData || null);
-        setAI(aiResult || null);
-        setLastUpdated(new Date());
-
-        if (sensorData && sensorData.status !== "NO_DATA") {
-          const time = new Date().toLocaleTimeString("vi-VN");
-
-          setChartData((prev) => ({
-            labels: [...prev.labels, time].slice(-10),
-            datasets: [
-              {
-                ...prev.datasets[0],
-                data: [
-                  ...prev.datasets[0].data,
-                  toChartValue(sensorData.temperature),
-                ].slice(-10),
-              },
-              {
-                ...prev.datasets[1],
-                data: [...prev.datasets[1].data, toChartValue(sensorData.ph)].slice(
-                  -10
-                ),
-              },
-              {
-                ...prev.datasets[2],
-                data: [
-                  ...prev.datasets[2].data,
-                  toChartValue(sensorData.salinity),
-                ].slice(-10),
-              },
-              {
-                ...prev.datasets[3],
-                data: [
-                  ...prev.datasets[3].data,
-                  toChartValue(getDOValue(sensorData)),
-                ].slice(-10),
-              },
-            ],
-          }));
-        }
+        await applySensorData(sensorData);
       } catch (error) {
         console.error("Lỗi tải UserDashboard:", error);
         setErrorMessage(
@@ -106,12 +115,39 @@ export default function UserDashboard() {
       }
     };
 
-    loadDashboard();
-    const interval = setInterval(loadDashboard, 3000);
+    loadInitialData();
+
+    const unsubscribe = subscribeDeviceRealtime(DEVICE_ID, {
+      onConnected: () => {
+        console.log("Dashboard đã kết nối WebSocket");
+      },
+
+      onReading: async (sensorData) => {
+        if (!mounted) return;
+
+        console.log("Realtime reading:", sensorData);
+
+        setLoading(false);
+        setErrorMessage("");
+        await applySensorData(sensorData);
+      },
+
+      onAlert: (alert) => {
+        console.log("Realtime alert:", alert);
+      },
+
+      onRelays: (relays) => {
+        console.log("Realtime relays:", relays);
+      },
+
+      onError: (error) => {
+        console.error("WebSocket dashboard error:", error);
+      },
+    });
 
     return () => {
       mounted = false;
-      clearInterval(interval);
+      unsubscribe?.();
     };
   }, []);
 

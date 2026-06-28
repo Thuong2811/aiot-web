@@ -7,7 +7,8 @@ import {
   lockUser,
   unlockUser,
   updateUserRole,
-  updateProfile
+  updateProfile,
+  getPonds,
 } from "../../api";
 
 export default function AdminAccount() {
@@ -18,8 +19,11 @@ export default function AdminAccount() {
 
   const [activeTab, setActiveTab] = useState("profile");
   const [users, setUsers] = useState([]);
+  const [ponds, setPonds] = useState([]);
+  const [approveConfig, setApproveConfig] = useState({});
   const [loading, setLoading] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
 
   const [adminInfo, setAdminInfo] = useState({
     name: savedUser.name || savedUser.fullName || "Admin",
@@ -27,20 +31,19 @@ export default function AdminAccount() {
     email: savedUser.email || "admin@gmail.com",
     phone: savedUser.phone || "Chưa cập nhật",
     role: savedUser.role || "ADMIN",
-    status: savedUser.status || savedUser.approvalStatus || "APPROVED"
+    status: savedUser.status || savedUser.approvalStatus || "APPROVED",
   });
-
-  const [isEditing, setIsEditing] = useState(false);
 
   const [form, setForm] = useState({
     name: adminInfo.name,
     email: adminInfo.email,
-    phone: adminInfo.phone
+    phone: adminInfo.phone,
   });
 
   useEffect(() => {
     if (activeTab === "users") {
       loadUsers();
+      loadPonds();
     }
   }, [activeTab]);
 
@@ -51,11 +54,14 @@ export default function AdminAccount() {
       const allUsers = await getUsers().catch(() => []);
       const pendingUsers = await getPendingUsers().catch(() => []);
 
+      const safeAll = Array.isArray(allUsers) ? allUsers : [];
+      const safePending = Array.isArray(pendingUsers) ? pendingUsers : [];
+
       const mergedUsers = [
-        ...pendingUsers,
-        ...allUsers.filter(
-          (user) => !pendingUsers.some((pending) => pending.id === user.id)
-        )
+        ...safePending,
+        ...safeAll.filter(
+          (user) => !safePending.some((pending) => String(pending.id) === String(user.id))
+        ),
       ];
 
       setUsers(mergedUsers);
@@ -63,6 +69,16 @@ export default function AdminAccount() {
       alert(err.message || "Không tải được danh sách người dùng");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadPonds = async () => {
+    try {
+      const data = await getPonds().catch(() => []);
+      setPonds(Array.isArray(data) ? data : []);
+    } catch (err) {
+      console.error("Không tải được danh sách ao:", err);
+      setPonds([]);
     }
   };
 
@@ -78,7 +94,7 @@ export default function AdminAccount() {
       const updatedFromBackend = await updateProfile({
         fullName: form.name,
         email: form.email,
-        phone: form.phone
+        phone: form.phone,
       });
 
       const updatedUser = {
@@ -87,7 +103,7 @@ export default function AdminAccount() {
         name: updatedFromBackend?.fullName || form.name,
         fullName: updatedFromBackend?.fullName || form.name,
         email: updatedFromBackend?.email || form.email,
-        phone: updatedFromBackend?.phone || form.phone
+        phone: updatedFromBackend?.phone || form.phone,
       };
 
       localStorage.setItem("userInfo", JSON.stringify(updatedUser));
@@ -97,13 +113,13 @@ export default function AdminAccount() {
         ...adminInfo,
         name: updatedUser.fullName || updatedUser.name,
         email: updatedUser.email,
-        phone: updatedUser.phone
+        phone: updatedUser.phone,
       });
 
       setForm({
         name: updatedUser.fullName || updatedUser.name,
         email: updatedUser.email,
-        phone: updatedUser.phone
+        phone: updatedUser.phone,
       });
 
       setIsEditing(false);
@@ -116,20 +132,28 @@ export default function AdminAccount() {
   };
 
   const handleApprove = async (user) => {
-    if (!window.confirm("Bạn có chắc muốn duyệt tài khoản này?")) return;
+    const config = approveConfig[user.id] || {};
 
-    const role = String(user.role || "USER").toUpperCase();
+    if (!config.pondId) {
+      alert("Vui lòng chọn ao trước khi duyệt tài khoản.");
+      return;
+    }
+
+    const role = String(config.role || user.role || "USER").toUpperCase();
 
     const approveData = {
       role,
-      deviceIds: ["device_01"],
-      accessType: role === "TECHNICIAN" ? "READ_WRITE" : "OWNER"
+      pondIds: [Number(config.pondId)],
+      deviceIds: [],
+      accessType: role === "TECHNICIAN" ? "READ_WRITE" : "OWNER",
     };
+
+    if (!window.confirm("Bạn có chắc muốn duyệt tài khoản này?")) return;
 
     try {
       await approveUser(user.id, approveData);
       alert("Đã duyệt tài khoản");
-      loadUsers();
+      await loadUsers();
     } catch (err) {
       alert(err.message || "Duyệt tài khoản thất bại");
     }
@@ -141,85 +165,57 @@ export default function AdminAccount() {
     try {
       await rejectUser(id);
       alert("Đã từ chối tài khoản");
-      loadUsers();
+      await loadUsers();
     } catch (err) {
       alert(err.message || "Từ chối tài khoản thất bại");
     }
   };
 
- const handleLock = async (user) => {
-  const id = user?.id || user;
+  const handleLock = async (user) => {
+    const id = user?.id || user;
 
-  if (!id) {
-    alert("Không tìm thấy ID người dùng để khóa");
-    return;
-  }
+    if (!id) {
+      alert("Không tìm thấy ID người dùng để khóa");
+      return;
+    }
 
-  if (!window.confirm("Bạn có chắc muốn khóa tài khoản này?")) return;
+    if (!window.confirm("Bạn có chắc muốn khóa tài khoản này?")) return;
 
-  try {
-    await lockUser(id, "Người dùng không còn quản lý ao này");
+    try {
+      await lockUser(id, "Admin khóa tài khoản người dùng");
+      alert("Đã khóa tài khoản");
+      await loadUsers();
+    } catch (err) {
+      alert(err.message || "Khóa tài khoản thất bại");
+    }
+  };
 
-    setUsers((prev) =>
-      prev.map((item) =>
-        String(item.id) === String(id)
-          ? {
-              ...item,
-              status: "locked",
-              approvalStatus: "APPROVED",
-              active: false
-            }
-          : item
-      )
-    );
+  const handleUnlock = async (user) => {
+    const id = user?.id || user;
 
-    await loadUsers();
+    if (!id) {
+      alert("Không tìm thấy ID người dùng để mở khóa");
+      return;
+    }
 
-    alert("Đã khóa tài khoản");
-  } catch (err) {
-    alert(err.message || "Khóa tài khoản thất bại");
-  }
-};
-const handleUnlock = async (user) => {
-  const id = user?.id || user;
+    if (!window.confirm("Bạn có chắc muốn mở khóa tài khoản này?")) return;
 
-  if (!id) {
-    alert("Không tìm thấy ID người dùng để mở khóa");
-    return;
-  }
+    try {
+      await unlockUser(id, "Admin mở lại tài khoản người dùng");
+      alert("Đã mở khóa tài khoản");
+      await loadUsers();
+    } catch (err) {
+      alert(err.message || "Mở khóa tài khoản thất bại");
+    }
+  };
 
-  if (!window.confirm("Bạn có chắc muốn mở khóa tài khoản này?")) return;
-
-  try {
-    await unlockUser(id, "Mở lại tài khoản cho người dùng");
-
-    setUsers((prev) =>
-      prev.map((item) =>
-        String(item.id) === String(id)
-          ? {
-              ...item,
-              status: "approved",
-              approvalStatus: "APPROVED",
-              active: true
-            }
-          : item
-      )
-    );
-
-    await loadUsers();
-
-    alert("Đã mở khóa tài khoản");
-  } catch (err) {
-    alert(err.message || "Mở khóa tài khoản thất bại");
-  }
-};
   const handleChangeRole = async (id, role) => {
     try {
       await updateUserRole(id, role);
 
       setUsers((prev) =>
         prev.map((user) =>
-          user.id === id ? { ...user, role: role.toLowerCase() } : user
+          String(user.id) === String(id) ? { ...user, role } : user
         )
       );
 
@@ -233,25 +229,23 @@ const normalizeStatus = (status, active, approvalStatus) => {
   const statusValue = String(status || "").toUpperCase();
   const approvalValue = String(approvalStatus || "").toUpperCase();
 
-  // Phải ưu tiên active === false trước APPROVED
-  // Vì user có thể đã được duyệt nhưng hiện tại bị khóa.
-  if (
-    active === false ||
-    statusValue === "LOCKED" ||
-    statusValue === "INACTIVE" ||
-    statusValue === "DEACTIVATED" ||
-    statusValue === "DISABLED" ||
-    statusValue === "BLOCKED"
-  ) {
-    return "locked";
+  if (statusValue === "PENDING" || approvalValue === "PENDING") {
+    return "pending";
   }
 
   if (statusValue === "REJECTED" || approvalValue === "REJECTED") {
     return "rejected";
   }
 
-  if (statusValue === "PENDING" || approvalValue === "PENDING") {
-    return "pending";
+  if (
+    statusValue === "LOCKED" ||
+    statusValue === "INACTIVE" ||
+    statusValue === "DEACTIVATED" ||
+    statusValue === "DISABLED" ||
+    statusValue === "BLOCKED" ||
+    (active === false && approvalValue === "APPROVED")
+  ) {
+    return "locked";
   }
 
   if (
@@ -305,13 +299,17 @@ const normalizeStatus = (status, active, approvalStatus) => {
     return { ...styles.badge, background: "#e2e8f0", color: "#475569" };
   };
 
+  const getPondId = (pond) => pond.id || pond.pondId;
+  const getPondName = (pond) =>
+    pond.name || pond.pondName || `Ao ${pond.id || pond.pondId}`;
+
   return (
     <div>
       <div style={styles.header}>
         <div>
           <h1 style={styles.title}>👤 Tài khoản & người dùng</h1>
           <p style={styles.subtitle}>
-            Quản lý hồ sơ Admin và duyệt tài khoản người dùng trong hệ thống
+            Quản lý hồ sơ Admin, duyệt tài khoản, phân quyền và cấp ao truy cập.
           </p>
         </div>
       </div>
@@ -378,7 +376,7 @@ const normalizeStatus = (status, active, approvalStatus) => {
                     setForm({
                       name: adminInfo.name,
                       email: adminInfo.email,
-                      phone: adminInfo.phone
+                      phone: adminInfo.phone,
                     });
                   }
 
@@ -432,7 +430,7 @@ const normalizeStatus = (status, active, approvalStatus) => {
                   style={{
                     ...styles.saveButton,
                     opacity: savingProfile ? 0.7 : 1,
-                    cursor: savingProfile ? "not-allowed" : "pointer"
+                    cursor: savingProfile ? "not-allowed" : "pointer",
                   }}
                   onClick={handleSaveProfile}
                   disabled={savingProfile}
@@ -451,7 +449,7 @@ const normalizeStatus = (status, active, approvalStatus) => {
             <div>
               <h2 style={styles.formTitle}>Danh sách người dùng</h2>
               <p style={styles.subtitle}>
-                Duyệt tài khoản mới, khóa tài khoản và phân quyền vai trò
+                Duyệt tài khoản mới, chọn ao truy cập, khóa tài khoản và phân quyền.
               </p>
             </div>
 
@@ -494,10 +492,10 @@ const normalizeStatus = (status, active, approvalStatus) => {
                       return (
                         <tr key={user.id}>
                           <td style={styles.td}>
-                            <strong>{user.name || user.fullName}</strong>
+                            <strong>{user.name || user.fullName || "Chưa có tên"}</strong>
                             <br />
                             <span style={styles.smallText}>
-                              @{user.username}
+                              @{user.username || "unknown"}
                             </span>
                           </td>
 
@@ -510,17 +508,40 @@ const normalizeStatus = (status, active, approvalStatus) => {
                           </td>
 
                           <td style={styles.td}>
-                            <select
-                              style={styles.select}
-                              value={String(user.role || "user").toUpperCase()}
-                              onChange={(e) =>
-                                handleChangeRole(user.id, e.target.value)
-                              }
-                            >
-                              <option value="USER">Người dùng</option>
-                              <option value="TECHNICIAN">Kỹ thuật viên</option>
-                              <option value="ADMIN">Admin</option>
-                            </select>
+                            {status === "pending" ? (
+                              <select
+                                style={styles.select}
+                                value={
+                                  approveConfig[user.id]?.role ||
+                                  String(user.role || "USER").toUpperCase()
+                                }
+                                onChange={(e) =>
+                                  setApproveConfig((prev) => ({
+                                    ...prev,
+                                    [user.id]: {
+                                      ...prev[user.id],
+                                      role: e.target.value,
+                                    },
+                                  }))
+                                }
+                              >
+                                <option value="USER">Người dùng</option>
+                                <option value="TECHNICIAN">Kỹ thuật viên</option>
+                                <option value="ADMIN">Admin</option>
+                              </select>
+                            ) : (
+                              <select
+                                style={styles.select}
+                                value={String(user.role || "USER").toUpperCase()}
+                                onChange={(e) =>
+                                  handleChangeRole(user.id, e.target.value)
+                                }
+                              >
+                                <option value="USER">Người dùng</option>
+                                <option value="TECHNICIAN">Kỹ thuật viên</option>
+                                <option value="ADMIN">Admin</option>
+                              </select>
+                            )}
                           </td>
 
                           <td style={styles.td}>
@@ -543,6 +564,27 @@ const normalizeStatus = (status, active, approvalStatus) => {
                             <div style={styles.actionGroup}>
                               {status === "pending" && (
                                 <>
+                                  <select
+                                    style={styles.select}
+                                    value={approveConfig[user.id]?.pondId || ""}
+                                    onChange={(e) =>
+                                      setApproveConfig((prev) => ({
+                                        ...prev,
+                                        [user.id]: {
+                                          ...prev[user.id],
+                                          pondId: e.target.value,
+                                        },
+                                      }))
+                                    }
+                                  >
+                                    <option value="">Chọn ao</option>
+                                    {ponds.map((pond) => (
+                                      <option key={getPondId(pond)} value={getPondId(pond)}>
+                                        {getPondName(pond)}
+                                      </option>
+                                    ))}
+                                  </select>
+
                                   <button
                                     style={styles.approveButton}
                                     onClick={() => handleApprove(user)}
@@ -598,24 +640,24 @@ const normalizeStatus = (status, active, approvalStatus) => {
 
 const styles = {
   header: {
-    marginBottom: "20px"
+    marginBottom: "20px",
   },
 
   title: {
     margin: 0,
-    color: "#0f172a"
+    color: "#0f172a",
   },
 
   subtitle: {
     marginTop: "6px",
-    color: "#64748b"
+    color: "#64748b",
   },
 
   tabs: {
     display: "flex",
     gap: "10px",
     marginBottom: "24px",
-    flexWrap: "wrap"
+    flexWrap: "wrap",
   },
 
   tab: {
@@ -625,7 +667,7 @@ const styles = {
     borderRadius: "10px",
     cursor: "pointer",
     fontWeight: "700",
-    color: "#334155"
+    color: "#334155",
   },
 
   activeTab: {
@@ -635,20 +677,20 @@ const styles = {
     borderRadius: "10px",
     cursor: "pointer",
     fontWeight: "700",
-    color: "white"
+    color: "white",
   },
 
   wrapper: {
     display: "grid",
     gridTemplateColumns: "360px 1fr",
-    gap: "24px"
+    gap: "24px",
   },
 
   card: {
     background: "white",
     padding: "30px",
     borderRadius: "18px",
-    boxShadow: "0 8px 24px rgba(15,23,42,0.08)"
+    boxShadow: "0 8px 24px rgba(15,23,42,0.08)",
   },
 
   avatar: {
@@ -662,24 +704,24 @@ const styles = {
     justifyContent: "center",
     fontSize: "36px",
     fontWeight: "700",
-    marginBottom: "16px"
+    marginBottom: "16px",
   },
 
   name: {
     margin: "0 0 6px",
-    color: "#0f172a"
+    color: "#0f172a",
   },
 
   email: {
     color: "#64748b",
-    marginBottom: "16px"
+    marginBottom: "16px",
   },
 
   badgeRow: {
     display: "flex",
     gap: "10px",
     flexWrap: "wrap",
-    marginBottom: "20px"
+    marginBottom: "20px",
   },
 
   roleBadge: {
@@ -688,7 +730,7 @@ const styles = {
     background: "#dbeafe",
     color: "#1d4ed8",
     fontWeight: "700",
-    fontSize: "13px"
+    fontSize: "13px",
   },
 
   statusBadge: {
@@ -697,13 +739,13 @@ const styles = {
     background: "#dcfce7",
     color: "#15803d",
     fontWeight: "700",
-    fontSize: "13px"
+    fontSize: "13px",
   },
 
   infoBox: {
     marginTop: "20px",
     display: "grid",
-    gap: "14px"
+    gap: "14px",
   },
 
   infoItem: {
@@ -712,14 +754,14 @@ const styles = {
     background: "#f8fafc",
     display: "flex",
     justifyContent: "space-between",
-    gap: "12px"
+    gap: "12px",
   },
 
   formCard: {
     background: "white",
     padding: "30px",
     borderRadius: "18px",
-    boxShadow: "0 8px 24px rgba(15,23,42,0.08)"
+    boxShadow: "0 8px 24px rgba(15,23,42,0.08)",
   },
 
   formHeader: {
@@ -727,24 +769,24 @@ const styles = {
     justifyContent: "space-between",
     alignItems: "center",
     gap: "12px",
-    marginBottom: "20px"
+    marginBottom: "20px",
   },
 
   formTitle: {
     margin: 0,
-    color: "#0f172a"
+    color: "#0f172a",
   },
 
   viewContent: {
     lineHeight: "1.9",
-    color: "#334155"
+    color: "#334155",
   },
 
   label: {
     color: "#64748b",
     fontSize: "14px",
     display: "block",
-    marginBottom: "8px"
+    marginBottom: "8px",
   },
 
   input: {
@@ -754,7 +796,7 @@ const styles = {
     borderRadius: "10px",
     border: "1px solid #cbd5e1",
     outline: "none",
-    boxSizing: "border-box"
+    boxSizing: "border-box",
   },
 
   editButton: {
@@ -764,7 +806,7 @@ const styles = {
     background: "#2563eb",
     color: "white",
     fontWeight: "700",
-    cursor: "pointer"
+    cursor: "pointer",
   },
 
   cancelButton: {
@@ -774,7 +816,7 @@ const styles = {
     background: "#ef4444",
     color: "white",
     fontWeight: "700",
-    cursor: "pointer"
+    cursor: "pointer",
   },
 
   saveButton: {
@@ -785,14 +827,14 @@ const styles = {
     background: "#06b6d4",
     color: "white",
     fontWeight: "700",
-    marginTop: "8px"
+    marginTop: "8px",
   },
 
   userCard: {
     background: "white",
     padding: "30px",
     borderRadius: "18px",
-    boxShadow: "0 8px 24px rgba(15,23,42,0.08)"
+    boxShadow: "0 8px 24px rgba(15,23,42,0.08)",
   },
 
   tableHeader: {
@@ -801,7 +843,7 @@ const styles = {
     alignItems: "center",
     marginBottom: "20px",
     gap: "12px",
-    flexWrap: "wrap"
+    flexWrap: "wrap",
   },
 
   refreshButton: {
@@ -811,16 +853,16 @@ const styles = {
     background: "#0f172a",
     color: "white",
     fontWeight: "700",
-    cursor: "pointer"
+    cursor: "pointer",
   },
 
   tableWrap: {
-    overflowX: "auto"
+    overflowX: "auto",
   },
 
   table: {
     width: "100%",
-    borderCollapse: "collapse"
+    borderCollapse: "collapse",
   },
 
   th: {
@@ -829,32 +871,35 @@ const styles = {
     background: "#f1f5f9",
     color: "#334155",
     fontSize: "14px",
-    borderBottom: "1px solid #e2e8f0"
+    borderBottom: "1px solid #e2e8f0",
+    whiteSpace: "nowrap",
   },
 
   td: {
     padding: "14px",
     borderBottom: "1px solid #e2e8f0",
     color: "#334155",
-    verticalAlign: "middle"
+    verticalAlign: "middle",
   },
 
   emptyCell: {
     padding: "28px",
     textAlign: "center",
-    color: "#64748b"
+    color: "#64748b",
   },
 
   smallText: {
     color: "#64748b",
-    fontSize: "13px"
+    fontSize: "13px",
   },
 
   select: {
     padding: "9px 10px",
     borderRadius: "8px",
     border: "1px solid #cbd5e1",
-    outline: "none"
+    outline: "none",
+    background: "white",
+    maxWidth: "170px",
   },
 
   badge: {
@@ -862,13 +907,15 @@ const styles = {
     borderRadius: "999px",
     fontWeight: "700",
     fontSize: "13px",
-    display: "inline-block"
+    display: "inline-block",
+    whiteSpace: "nowrap",
   },
 
   actionGroup: {
     display: "flex",
     gap: "8px",
-    flexWrap: "wrap"
+    flexWrap: "wrap",
+    alignItems: "center",
   },
 
   approveButton: {
@@ -878,7 +925,7 @@ const styles = {
     background: "#16a34a",
     color: "white",
     fontWeight: "700",
-    cursor: "pointer"
+    cursor: "pointer",
   },
 
   rejectButton: {
@@ -888,7 +935,7 @@ const styles = {
     background: "#ef4444",
     color: "white",
     fontWeight: "700",
-    cursor: "pointer"
+    cursor: "pointer",
   },
 
   lockButton: {
@@ -898,7 +945,7 @@ const styles = {
     background: "#f97316",
     color: "white",
     fontWeight: "700",
-    cursor: "pointer"
+    cursor: "pointer",
   },
 
   unlockButton: {
@@ -908,6 +955,6 @@ const styles = {
     background: "#0284c7",
     color: "white",
     fontWeight: "700",
-    cursor: "pointer"
-  }
+    cursor: "pointer",
+  },
 };

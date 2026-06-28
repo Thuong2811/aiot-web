@@ -1,29 +1,41 @@
 // src/pages/admin/AdminAI.js
 
-import { useEffect, useMemo, useState } from "react";
-import { getAILogs, getSensorData, getAIResult } from "../../api";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { DEVICE_ID, getSensorData, getAILogs, getDevices } from "../../api";
 
 export default function AdminAI() {
   const [logs, setLogs] = useState([]);
+  const [devices, setDevices] = useState([]);
   const [currentSensor, setCurrentSensor] = useState(null);
-  const [currentAI, setCurrentAI] = useState(null);
   const [filter, setFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [lastUpdated, setLastUpdated] = useState(new Date());
 
-  const load = async ({ showLoading = false } = {}) => {
+  const load = useCallback(async ({ showLoading = false } = {}) => {
     try {
       showLoading ? setLoading(true) : setRefreshing(true);
       setError("");
 
-      const sensor = await getSensorData();
-      const ai = await getAIResult(sensor);
-      const history = await getAILogs();
+      const [sensor, history, deviceList] = await Promise.all([
+        getSensorData(DEVICE_ID).catch(() => null),
+        getAILogs(DEVICE_ID, 50).catch(() => []),
+        getDevices().catch(() => []),
+      ]);
 
+      const safeDevices = Array.isArray(deviceList) ? deviceList : [];
+
+      setDevices(safeDevices);
       setCurrentSensor(sensor || null);
-      setCurrentAI(ai || null);
-      setLogs(Array.isArray(history) ? history.map(mapLogItem) : []);
+      setLogs(
+        Array.isArray(history)
+          ? history
+              .map((item, index) => mapLogItem(item, safeDevices, index))
+              .filter(Boolean)
+          : []
+      );
+      setLastUpdated(new Date());
     } catch (err) {
       console.error("Lỗi tải trung tâm AI:", err);
       setError(err.message || "Không tải được dữ liệu AI.");
@@ -31,7 +43,7 @@ export default function AdminAI() {
       setLoading(false);
       setRefreshing(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     load({ showLoading: true });
@@ -41,7 +53,7 @@ export default function AdminAI() {
     }, 5000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [load]);
 
   const filteredLogs = useMemo(() => {
     return logs.filter((log) => {
@@ -50,28 +62,35 @@ export default function AdminAI() {
     });
   }, [logs, filter]);
 
-  const dangerCount = logs.filter((log) => log.type === "danger").length;
-  const warningCount = logs.filter((log) => log.type === "warning").length;
-  const normalCount = logs.filter((log) => log.type === "normal").length;
+  const stats = useMemo(() => {
+    return {
+      total: logs.length,
+      danger: logs.filter((log) => log.type === "danger").length,
+      warning: logs.filter((log) => log.type === "warning").length,
+      normal: logs.filter((log) => log.type === "normal").length,
+      noData: logs.filter((log) => log.type === "no_data").length,
+    };
+  }, [logs]);
 
-  const finalStatus = getFinalStatus(currentSensor, currentAI);
+  const finalStatus = getFinalStatus(currentSensor);
   const statusType = getTypeFromStatus(finalStatus);
   const statusColor = getColor(statusType);
-  const riskScore = getRiskScore(currentSensor, currentAI);
-
-  const aiDetails = getAIDetails(currentSensor, currentAI);
+  const aiDetails = getAIDetails(currentSensor);
+  const currentPond = getPondNameByDeviceId(
+    currentSensor?.deviceId || DEVICE_ID,
+    devices,
+    currentSensor
+  );
 
   return (
     <div style={styles.page}>
       <div style={styles.hero}>
         <div>
           <span style={styles.kicker}>AI Monitoring Center</span>
-
           <h2 style={styles.title}>Trung tâm phân tích AI</h2>
-
           <p style={styles.subtitle}>
-            Theo dõi kết quả phát hiện bất thường, đánh giá chất lượng nước và
-            khuyến nghị xử lý từ hệ thống AIoT.
+            Theo dõi kết quả đánh giá môi trường từ backend: kiểm tra ngưỡng,
+            phát hiện bất thường, mô hình AI và kết luận cuối cùng.
           </p>
         </div>
 
@@ -117,60 +136,35 @@ export default function AdminAI() {
 
           <div>
             <p style={styles.label}>Kết luận hiện tại</p>
-
             <h1 style={{ ...styles.aiTitle, color: statusColor }}>
-              {currentAI?.alert ||
-                currentSensor?.message ||
-                "Đang chờ dữ liệu phân tích"}
+              {toUserStatus(finalStatus)}
             </h1>
 
             <p style={styles.aiDesc}>
-              {currentAI?.action ||
-                currentSensor?.recommendedAction ||
-                "Hệ thống sẽ đưa ra cảnh báo và khuyến nghị khi phát hiện bất thường."}
+              {cleanTechnicalMessage(
+                currentSensor?.aiMessage || currentSensor?.message
+              ) || "Đang chờ dữ liệu phân tích từ backend."}
+            </p>
+
+            <p style={styles.metaText}>
+              {currentPond} • Thiết bị {currentSensor?.deviceId || DEVICE_ID} •
+              Cập nhật {lastUpdated.toLocaleTimeString("vi-VN")}
             </p>
           </div>
         </div>
 
-        <div style={styles.riskBox}>
-          <span>Mức rủi ro</span>
-
-          <strong style={{ color: statusColor }}>
-            {riskScore === null ? "--" : `${riskScore}%`}
-          </strong>
-
-          <small>{toUserStatus(finalStatus)}</small>
+        <div style={styles.statusBox}>
+          <span>Trạng thái cuối</span>
+          <strong style={{ color: statusColor }}>{finalStatus}</strong>
+          <small>{currentSensor?.time || "--:--:--"}</small>
         </div>
       </div>
 
       <div style={styles.statGrid}>
-        <StatCard
-          title="Nguy hiểm"
-          value={dangerCount}
-          icon="🚨"
-          color="#dc2626"
-        />
-
-        <StatCard
-          title="Cần theo dõi"
-          value={warningCount}
-          icon="⚠️"
-          color="#d97706"
-        />
-
-        <StatCard
-          title="Ổn định"
-          value={normalCount}
-          icon="✅"
-          color="#16a34a"
-        />
-
-        <StatCard
-          title="Tổng phân tích"
-          value={logs.length}
-          icon="📊"
-          color="#2563eb"
-        />
+        <StatCard title="Nguy hiểm" value={stats.danger} icon="🚨" color="#dc2626" />
+        <StatCard title="Cần theo dõi" value={stats.warning} icon="⚠️" color="#d97706" />
+        <StatCard title="Ổn định" value={stats.normal} icon="✅" color="#16a34a" />
+        <StatCard title="Tổng phân tích" value={stats.total} icon="📊" color="#2563eb" />
       </div>
 
       <div style={styles.contentGrid}>
@@ -179,39 +173,19 @@ export default function AdminAI() {
             <div>
               <h3 style={styles.boxTitle}>Dữ liệu cảm biến mới nhất</h3>
               <p style={styles.boxDesc}>
-                Các chỉ số hiện tại được dùng để đánh giá môi trường ao.
+                Các chỉ số backend dùng để đánh giá môi trường ao.
               </p>
             </div>
 
-            <span style={styles.timePill}>
-              {currentSensor?.time || "--:--:--"}
-            </span>
+            <span style={styles.timePill}>{currentSensor?.time || "--:--:--"}</span>
           </div>
 
           {currentSensor && currentSensor.status !== "NO_DATA" ? (
             <div style={styles.sensorGrid}>
-              <SensorItem
-                label="Nhiệt độ"
-                value={currentSensor.temperature}
-                unit="°C"
-                type="temperature"
-              />
-
+              <SensorItem label="Nhiệt độ" value={currentSensor.temperature} unit="°C" type="temperature" />
               <SensorItem label="pH" value={currentSensor.ph} unit="" type="ph" />
-
-              <SensorItem
-                label="Độ mặn"
-                value={currentSensor.salinity}
-                unit="‰"
-                type="salinity"
-              />
-
-              <SensorItem
-                label="Oxy hòa tan"
-                value={getDOValue(currentSensor)}
-                unit="mg/L"
-                type="oxygen"
-              />
+              <SensorItem label="Độ mặn" value={currentSensor.salinity} unit="‰" type="salinity" />
+              <SensorItem label="Oxy hòa tan" value={getDOValue(currentSensor)} unit="mg/L" type="oxygen" />
             </div>
           ) : (
             <EmptyState text="Chưa có dữ liệu cảm biến để phân tích." />
@@ -221,9 +195,9 @@ export default function AdminAI() {
         <section style={styles.box}>
           <div style={styles.boxHeader}>
             <div>
-              <h3 style={styles.boxTitle}>Kết quả mô hình</h3>
+              <h3 style={styles.boxTitle}>Kết quả phân tích backend</h3>
               <p style={styles.boxDesc}>
-                Tổng hợp rule ngưỡng, phát hiện bất thường và phân loại AI.
+                Các trạng thái được backend trả về trong latest-state.
               </p>
             </div>
           </div>
@@ -241,7 +215,7 @@ export default function AdminAI() {
           <div>
             <h3 style={styles.boxTitle}>Khuyến nghị xử lý</h3>
             <p style={styles.boxDesc}>
-              Gợi ý vận hành dựa trên trạng thái mới nhất của hệ thống.
+              Gợi ý vận hành lấy từ backend hoặc suy luận theo trạng thái hiện tại.
             </p>
           </div>
 
@@ -259,11 +233,8 @@ export default function AdminAI() {
         <div style={styles.recommendPanel}>
           <div>
             <strong>Đề xuất hiện tại</strong>
-
             <p>
-              {currentAI?.action ||
-                currentSensor?.recommendedAction ||
-                getDefaultAction(statusType)}
+              {currentSensor?.recommendedAction || getDefaultAction(statusType)}
             </p>
           </div>
 
@@ -272,76 +243,33 @@ export default function AdminAI() {
               ? "Cần kiểm tra ao và xử lý sớm."
               : statusType === "warning"
               ? "Tiếp tục theo dõi sát trong các lần đo tiếp theo."
+              : statusType === "no_data"
+              ? "Kiểm tra kết nối thiết bị hoặc chờ thiết bị gửi dữ liệu."
               : "Chưa cần can thiệp khẩn cấp."}
           </div>
-        </div>
-      </section>
-
-      <section style={styles.futureBox}>
-        <div>
-          <h3 style={styles.boxTitle}>Định hướng dự báo AI</h3>
-
-          <p style={styles.boxDesc}>
-            Phiên bản hiện tại tập trung vào phát hiện bất thường tại thời điểm
-            hiện tại. Chức năng dự báo 24 giờ sẽ phát triển khi hệ thống có đủ
-            dữ liệu lịch sử liên tục.
-          </p>
-        </div>
-
-        <div style={styles.futureGrid}>
-          <FutureItem
-            title="Dữ liệu lịch sử"
-            desc="Cần dữ liệu cảm biến theo thời gian để học xu hướng."
-          />
-
-          <FutureItem
-            title="Yếu tố thời tiết"
-            desc="Có thể kết hợp nhiệt độ, mưa, độ ẩm môi trường."
-          />
-
-          <FutureItem
-            title="Mô hình dự báo"
-            desc="Có thể phát triển bằng XGBoost Forecast hoặc LSTM."
-          />
         </div>
       </section>
 
       <section style={styles.logBox}>
         <div style={styles.logHeader}>
           <div>
-            <h3 style={styles.boxTitle}>Lịch sử phân tích AI</h3>
-
+            <h3 style={styles.boxTitle}>Lịch sử đánh giá AI</h3>
             <p style={styles.boxDesc}>
-              Các lần hệ thống đánh giá dữ liệu cảm biến gần đây.
+              Các lần backend đánh giá dữ liệu cảm biến gần đây.
             </p>
           </div>
 
           <div style={styles.filterGroup}>
-            <FilterButton
-              active={filter === "all"}
-              onClick={() => setFilter("all")}
-            >
+            <FilterButton active={filter === "all"} onClick={() => setFilter("all")}>
               Tất cả
             </FilterButton>
-
-            <FilterButton
-              active={filter === "danger"}
-              onClick={() => setFilter("danger")}
-            >
+            <FilterButton active={filter === "danger"} onClick={() => setFilter("danger")}>
               Nguy hiểm
             </FilterButton>
-
-            <FilterButton
-              active={filter === "warning"}
-              onClick={() => setFilter("warning")}
-            >
+            <FilterButton active={filter === "warning"} onClick={() => setFilter("warning")}>
               Cần theo dõi
             </FilterButton>
-
-            <FilterButton
-              active={filter === "normal"}
-              onClick={() => setFilter("normal")}
-            >
+            <FilterButton active={filter === "normal"} onClick={() => setFilter("normal")}>
               Ổn định
             </FilterButton>
           </div>
@@ -352,46 +280,40 @@ export default function AdminAI() {
         ) : filteredLogs.length === 0 ? (
           <EmptyState text="Chưa có lịch sử phân tích phù hợp." />
         ) : (
-          <div style={styles.timeline}>
-            {filteredLogs.map((log) => (
-              <div key={log.id} style={styles.timelineItem}>
-                <div
-                  style={{
-                    ...styles.timelineDot,
-                    background: getColor(log.type),
-                  }}
-                />
+          <div style={styles.tableWrap}>
+            <table style={styles.table}>
+              <thead>
+                <tr>
+                  <th style={styles.th}>Thời gian</th>
+                  <th style={styles.th}>Ao</th>
+                  <th style={styles.th}>Thiết bị</th>
+                  <th style={styles.th}>Nhiệt độ</th>
+                  <th style={styles.th}>pH</th>
+                  <th style={styles.th}>Độ mặn</th>
+                  <th style={styles.th}>Kết luận</th>
+                  <th style={styles.th}>Khuyến nghị</th>
+                </tr>
+              </thead>
 
-                <div style={styles.timelineContent}>
-                  <div style={styles.timelineTop}>
-                    <span style={styles.time}>{log.fullTime}</span>
-
-                    <span
-                      style={{
-                        ...styles.levelBadge,
-                        ...getTypeStyle(log.type),
-                      }}
-                    >
-                      {log.label}
-                    </span>
-                  </div>
-
-                  <h4 style={styles.logTitle}>
-                    {log.alert || "Hệ thống đánh giá môi trường ổn định"}
-                  </h4>
-
-                  <p style={styles.logDesc}>
-                    {log.action || "Tiếp tục giám sát định kỳ."}
-                  </p>
-
-                  <div style={styles.logMeta}>
-                    <span>📍 {log.pond}</span>
-                    <span>📡 {log.deviceId}</span>
-                    <span>🕒 {log.time}</span>
-                  </div>
-                </div>
-              </div>
-            ))}
+              <tbody>
+                {filteredLogs.map((log) => (
+                  <tr key={log.id}>
+                    <td style={styles.td}>{log.fullTime}</td>
+                    <td style={styles.td}><strong>{log.pond}</strong></td>
+                    <td style={styles.td}>{log.deviceId}</td>
+                    <td style={styles.td}>{formatNumber(log.temperature)} °C</td>
+                    <td style={styles.td}>{formatNumber(log.ph)}</td>
+                    <td style={styles.td}>{formatNumber(log.salinity)} ‰</td>
+                    <td style={styles.td}>
+                      <span style={{ ...styles.levelBadge, ...getTypeStyle(log.type) }}>
+                        {log.label}
+                      </span>
+                    </td>
+                    <td style={styles.td}>{log.action}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </section>
@@ -422,19 +344,12 @@ function SensorItem({ label, value, unit, type }) {
     <div style={styles.sensorItem}>
       <div>
         <p style={styles.sensorLabel}>{label}</p>
-
         <h3 style={styles.sensorValue}>
           {formatNumber(value)} <span>{unit}</span>
         </h3>
       </div>
 
-      <span
-        style={{
-          ...styles.sensorBadge,
-          background: `${color}18`,
-          color,
-        }}
-      >
+      <span style={{ ...styles.sensorBadge, background: `${color}18`, color }}>
         {getLabel(statusType)}
       </span>
     </div>
@@ -447,19 +362,9 @@ function ModelCard({ item }) {
   return (
     <div style={styles.modelCard}>
       <span>{item.label}</span>
-
       <strong style={{ color }}>{toUserStatus(item.value)}</strong>
-
       <p>{item.desc}</p>
-    </div>
-  );
-}
-
-function FutureItem({ title, desc }) {
-  return (
-    <div style={styles.futureItem}>
-      <strong>{title}</strong>
-      <span>{desc}</span>
+      <small>{String(item.value || "NOT_RUN").toUpperCase()}</small>
     </div>
   );
 }
@@ -485,12 +390,16 @@ function EmptyState({ text }) {
   );
 }
 
-function mapLogItem(item, index) {
+function mapLogItem(item, devices = [], index = 0) {
+  if (!item) return null;
+
   const rawTime =
     item.createdAt ||
     item.updatedAt ||
     item.timestamp ||
     item.measuredAt ||
+    item.raw?.createdAt ||
+    item.raw?.timestamp ||
     item.fullTime ||
     new Date();
 
@@ -501,22 +410,25 @@ function mapLogItem(item, index) {
   ).toUpperCase();
 
   const type = getTypeFromStatus(finalStatus);
+  const deviceId = item.deviceId || item.raw?.deviceId || DEVICE_ID;
 
   return {
     id: item.id || item.latestReadingId || `${dateObj.getTime()}-${index}`,
     type,
     label: toUserStatus(finalStatus),
     alert:
-      item.aiMessage ||
-      item.message ||
-      item.alert ||
+      cleanTechnicalMessage(item.aiMessage || item.message || item.alert) ||
       `Kết quả phân tích: ${toUserStatus(finalStatus)}`,
     action:
       item.recommendedAction ||
       item.action ||
       "Tiếp tục giám sát định kỳ.",
-    pond: item.pond || item.pondName || "Ao 1",
-    deviceId: item.deviceId || "device_01",
+    pond: getPondNameByDeviceId(deviceId, devices, item),
+    deviceId,
+    temperature: item.temperature,
+    ph: item.ph,
+    salinity: item.salinity,
+    doValue: getDOValue(item),
     time: Number.isNaN(dateObj.getTime())
       ? "--:--:--"
       : dateObj.toLocaleTimeString("vi-VN"),
@@ -526,10 +438,8 @@ function mapLogItem(item, index) {
   };
 }
 
-function getFinalStatus(sensor, ai) {
-  return String(
-    ai?.finalStatus || sensor?.finalStatus || sensor?.status || "NO_DATA"
-  ).toUpperCase();
+function getFinalStatus(sensor) {
+  return String(sensor?.finalStatus || sensor?.status || "NO_DATA").toUpperCase();
 }
 
 function getTypeFromStatus(status) {
@@ -542,27 +452,27 @@ function getTypeFromStatus(status) {
   return "no_data";
 }
 
-function getAIDetails(sensor, ai) {
+function getAIDetails(sensor) {
   return [
     {
-      label: "Ngưỡng an toàn",
-      value: sensor?.ruleStatus || ai?.ruleStatus || "NOT_RUN",
-      desc: "Kiểm tra thông số theo ngưỡng môi trường.",
+      label: "Rule ngưỡng",
+      value: sensor?.ruleStatus || "NOT_RUN",
+      desc: "Kiểm tra chỉ số theo ngưỡng môi trường.",
     },
     {
-      label: "Dấu hiệu bất thường",
-      value: sensor?.anomalyStatus || ai?.anomalyStatus || "NOT_RUN",
+      label: "Isolation Forest",
+      value: sensor?.anomalyStatus || "NOT_RUN",
       desc: "Phát hiện mẫu dữ liệu bất thường.",
     },
     {
-      label: "Đánh giá AI",
-      value: sensor?.mlStatus || ai?.mlStatus || "NOT_RUN",
-      desc: "Phân loại mức độ môi trường.",
+      label: "Machine Learning",
+      value: sensor?.mlStatus || "NOT_RUN",
+      desc: "Đánh giá bằng mô hình AI nếu khả dụng.",
     },
     {
       label: "Kết luận cuối",
-      value: sensor?.finalStatus || ai?.finalStatus || sensor?.status || "NO_DATA",
-      desc: "Trạng thái dùng để cảnh báo.",
+      value: sensor?.finalStatus || sensor?.status || "NO_DATA",
+      desc: "Trạng thái cuối dùng để cảnh báo.",
     },
   ];
 }
@@ -601,16 +511,6 @@ function getSensorStatus(type, value) {
   return "normal";
 }
 
-function getRiskScore(sensor, ai) {
-  const status = getFinalStatus(sensor, ai);
-
-  if (status === "NO_DATA") return null;
-  if (status === "DANGER") return 86;
-  if (status === "WARNING" || status === "ANOMALY") return 58;
-
-  return 18;
-}
-
 function getDefaultAction(type) {
   if (type === "danger") {
     return "Cần kiểm tra ao, xem chỉ số vượt ngưỡng và xử lý theo cảnh báo.";
@@ -631,12 +531,51 @@ function getDOValue(sensor) {
   if (!sensor) return null;
 
   return (
+    sensor.doValue ??
     sensor.dissolvedOxygen ??
     sensor.oxygen ??
-    sensor.doValue ??
     sensor.do_value ??
     null
   );
+}
+
+function getPondNameByDeviceId(deviceId, devices = [], data = {}) {
+  const matchedDevice = devices.find((device) => {
+    const currentDeviceId =
+      device.backendDeviceId ||
+      device.deviceId ||
+      device.raw?.deviceId ||
+      "";
+
+    return String(currentDeviceId) === String(deviceId);
+  });
+
+  return (
+    data?.pondName ||
+    data?.pond ||
+    matchedDevice?.pondName ||
+    matchedDevice?.pond ||
+    matchedDevice?.raw?.pondName ||
+    matchedDevice?.raw?.pond?.name ||
+    matchedDevice?.raw?.pond?.pondName ||
+    (data?.pondId ? `Ao ${data.pondId}` : "") ||
+    (matchedDevice?.pondId ? `Ao ${matchedDevice.pondId}` : "") ||
+    "Ao chưa xác định"
+  );
+}
+
+function cleanTechnicalMessage(message) {
+  const text = String(message || "");
+
+  if (
+    text.toLowerCase().includes("ai service disabled") ||
+    text.toLowerCase().includes("rule-based qcvn") ||
+    text.toLowerCase().includes("ai service")
+  ) {
+    return "Backend đang đánh giá theo ngưỡng môi trường và dữ liệu AI hiện có.";
+  }
+
+  return text;
 }
 
 function getColor(type) {
@@ -840,7 +779,14 @@ const styles = {
     fontSize: "14px",
   },
 
-  riskBox: {
+  metaText: {
+    margin: "8px 0 0",
+    color: "#64748b",
+    fontSize: "13px",
+    fontWeight: "700",
+  },
+
+  statusBox: {
     minWidth: "145px",
     background: "#f8fafc",
     border: "1px solid #e2e8f0",
@@ -1025,31 +971,6 @@ const styles = {
     lineHeight: "1.5",
   },
 
-  futureBox: {
-    background: "white",
-    padding: "22px",
-    borderRadius: "22px",
-    border: "1px solid #e2e8f0",
-    boxShadow: "0 8px 22px rgba(15,23,42,0.045)",
-    marginBottom: "18px",
-  },
-
-  futureGrid: {
-    marginTop: "14px",
-    display: "grid",
-    gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
-    gap: "12px",
-  },
-
-  futureItem: {
-    background: "#f8fafc",
-    border: "1px solid #e2e8f0",
-    borderRadius: "16px",
-    padding: "14px",
-    display: "grid",
-    gap: "6px",
-  },
-
   logBox: {
     background: "white",
     padding: "22px",
@@ -1093,65 +1014,30 @@ const styles = {
     cursor: "pointer",
   },
 
-  timeline: {
-    display: "grid",
-    gap: "14px",
+  tableWrap: {
+    overflowX: "auto",
   },
 
-  timelineItem: {
-    display: "grid",
-    gridTemplateColumns: "18px 1fr",
-    gap: "14px",
+  table: {
+    width: "100%",
+    borderCollapse: "collapse",
   },
 
-  timelineDot: {
-    width: "14px",
-    height: "14px",
-    borderRadius: "50%",
-    marginTop: "8px",
-  },
-
-  timelineContent: {
-    padding: "16px",
-    borderRadius: "16px",
+  th: {
+    textAlign: "left",
+    padding: "14px",
     background: "#f8fafc",
-    border: "1px solid #e2e8f0",
+    color: "#334155",
+    fontSize: "14px",
+    borderBottom: "1px solid #e2e8f0",
+    whiteSpace: "nowrap",
   },
 
-  timelineTop: {
-    display: "flex",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: "12px",
-    flexWrap: "wrap",
-  },
-
-  time: {
-    color: "#2563eb",
-    fontWeight: "800",
-    fontSize: "13px",
-  },
-
-  logTitle: {
-    margin: "10px 0 6px",
-    color: "#0f172a",
-    fontSize: "16px",
-    fontWeight: "900",
-  },
-
-  logDesc: {
-    margin: 0,
-    color: "#475569",
-    lineHeight: "1.5",
-  },
-
-  logMeta: {
-    display: "flex",
-    gap: "12px",
-    flexWrap: "wrap",
-    marginTop: "12px",
-    color: "#64748b",
-    fontSize: "13px",
+  td: {
+    padding: "14px",
+    borderBottom: "1px solid #e2e8f0",
+    color: "#334155",
+    verticalAlign: "middle",
   },
 
   empty: {

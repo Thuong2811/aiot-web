@@ -131,44 +131,39 @@ const getUserDevices = (userName) => {
   };
 
   const normalizeStatus = (status, active, approvalStatus) => {
-    const statusValue = String(status || "").toUpperCase();
-    const approvalValue = String(approvalStatus || "").toUpperCase();
+  const statusValue = String(status || "").toUpperCase();
+  const approvalValue = String(approvalStatus || "").toUpperCase();
 
-    // User mới đăng ký thường active = false nhưng approvalStatus = PENDING.
-    // Vì vậy phải ưu tiên PENDING trước, không được xem active=false là khóa ngay.
-    if (statusValue === "PENDING" || approvalValue === "PENDING") {
-      return "pending";
-    }
-
-    if (statusValue === "REJECTED" || approvalValue === "REJECTED") {
-      return "rejected";
-    }
-
-    if (
-      statusValue === "LOCKED" ||
-      statusValue === "INACTIVE" ||
-      statusValue === "DEACTIVATED" ||
-      statusValue === "DISABLED" ||
-      statusValue === "BLOCKED"
-    ) {
-      return "locked";
-    }
-
-    if (
-      active === true ||
-      statusValue === "APPROVED" ||
-      statusValue === "ACTIVE" ||
-      approvalValue === "APPROVED"
-    ) {
-      return "active";
-    }
-
-    if (active === false) {
-      return "pending";
-    }
-
+  if (statusValue === "PENDING" || approvalValue === "PENDING") {
     return "pending";
-  };
+  }
+
+  if (statusValue === "REJECTED" || approvalValue === "REJECTED") {
+    return "rejected";
+  }
+
+  if (
+    statusValue === "LOCKED" ||
+    statusValue === "INACTIVE" ||
+    statusValue === "DEACTIVATED" ||
+    statusValue === "DISABLED" ||
+    statusValue === "BLOCKED" ||
+    (active === false && approvalValue === "APPROVED")
+  ) {
+    return "locked";
+  }
+
+  if (
+    active === true ||
+    statusValue === "APPROVED" ||
+    statusValue === "ACTIVE" ||
+    approvalValue === "APPROVED"
+  ) {
+    return "active";
+  }
+
+  return "pending";
+};
 
   const getStatusText = (status, active, approvalStatus) => {
     const value = normalizeStatus(status, active, approvalStatus);
@@ -429,7 +424,8 @@ const getUserDevices = (userName) => {
 
   const renderAssignedPonds = (user) => {
     const list = assignedPonds[user.id] || [];
-
+const isLocked =
+  normalizeStatus(user.status, user.active, user.approvalStatus) === "locked";
     return (
       <>
         <h4>Ao đang được gán</h4>
@@ -443,7 +439,12 @@ const getUserDevices = (userName) => {
             {list.map((item) => (
               <div
                 key={`${item.pondId}-${item.accessType}-${item.accessId || ""}`}
-                style={styles.assignedPondItem}
+                style={{
+  ...styles.assignedPondItem,
+  opacity: isLocked ? 0.65 : 1,
+  borderColor: isLocked ? "#fecaca" : "#e2e8f0",
+  background: isLocked ? "#fef2f2" : "#f8fafc",
+}}
               >
                 <div>
                   <b>{item.pondName}</b>
@@ -451,6 +452,14 @@ const getUserDevices = (userName) => {
                   <span style={styles.smallText}>
                     Quyền: {item.accessType}
                   </span>
+                  {isLocked && (
+  <>
+    <br />
+    <span style={styles.lockedPondText}>
+      Tài khoản đang khóa, quyền ao tạm thời không hoạt động
+    </span>
+  </>
+)}
                 </div>
 
                 <button
@@ -658,8 +667,14 @@ const getAvailablePondsForUser = (user) => {
                         </td>
 
                         
-                       <td style={styles.td}>
-  {getUserAssignedPonds(u.id).length}
+                     <td style={styles.td}>
+  <span>
+    {getUserAssignedPonds(u.id).length} ao
+  </span>
+
+  {status === "locked" && getUserAssignedPonds(u.id).length > 0 && (
+    <div style={styles.lockedPondText}>Tạm khóa quyền truy cập</div>
+  )}
 </td>
                         <td style={styles.td}>
                           <span
@@ -1227,6 +1242,12 @@ collapsedTitle: {
   fontWeight: "700",
   color: "#0f172a",
   fontSize: "14px"
+},
+lockedPondText: {
+  marginTop: "4px",
+  color: "#dc2626",
+  fontSize: "12px",
+  fontWeight: "700"
 },
 
 collapsedText: {

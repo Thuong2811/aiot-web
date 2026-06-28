@@ -101,6 +101,7 @@ export default function TechnicianDevices() {
   const [relayLoadingKey, setRelayLoadingKey] = useState("");
 const [relayLockLoadingKey, setRelayLockLoadingKey] =
   useState("");
+  const [lockedRelayCount, setLockedRelayCount] = useState(0);
   const [formData, setFormData] = useState({
     deviceId: "",
     name: "",
@@ -145,6 +146,7 @@ const [relayLockLoadingKey, setRelayLockLoadingKey] =
 
       setDevices(normalizedDevices);
       setPonds(normalizedPonds);
+      await loadRelayLockSummary(normalizedDevices);
     } catch (err) {
       console.error("Lỗi tải dữ liệu thiết bị:", err);
       setError(err.message || "Không tải được dữ liệu thiết bị.");
@@ -203,7 +205,24 @@ const [sensorData, relayStates, deviceRelays] =
       }
     }
   };
+const loadRelayLockSummary = async (deviceList) => {
+  try {
+    let totalLocked = 0;
 
+    for (const device of deviceList) {
+      const relays = await getDeviceRelays(device.deviceId).catch(() => []);
+
+      if (Array.isArray(relays)) {
+        totalLocked += relays.filter((relay) => relay.locked === true).length;
+      }
+    }
+
+    setLockedRelayCount(totalLocked);
+  } catch (err) {
+    console.error("Không lấy được số relay bị khóa:", err);
+    setLockedRelayCount(0);
+  }
+};
   const filteredDevices = useMemo(() => {
     return devices.filter((device) => {
       const matchPond =
@@ -525,7 +544,7 @@ const handleUnlockRelay = async (
             <span style={styles.metaPill}>Tổng: {totalCount}</span>
             <span style={styles.metaPill}>Hoạt động: {activeCount}</span>
             <span style={styles.metaPill}>Online: {onlineCount}</span>
-            <span style={styles.metaPill}>Vô hiệu hóa: {inactiveCount}</span>
+            <span style={styles.metaPill}>Relay bị khóa: {lockedRelayCount}</span>
           </div>
         </div>
 
@@ -595,13 +614,13 @@ const handleUnlockRelay = async (
           color="#0f766e"
         />
 
-        <SummaryCard
-          title="Vô hiệu hóa"
-          value={inactiveCount}
-          desc="Tạm ngưng sử dụng"
-          icon="⛔"
-          color="#dc2626"
-        />
+       <SummaryCard
+  title="Relay bị khóa"
+  value={lockedRelayCount}
+  desc="Máy bơm/relay đang bị khóa điều khiển"
+  icon="🔒"
+  color="#dc2626"
+/>
       </div>
 
       {formOpen && (

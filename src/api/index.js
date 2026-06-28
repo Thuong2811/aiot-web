@@ -1,7 +1,8 @@
 // src/api/index.js
 
 import axios from "axios";
-
+import SockJS from "sockjs-client";
+import { Client } from "@stomp/stompjs";
 /*
   API INDEX - SHRIMP AIoT WEB
 
@@ -28,7 +29,7 @@ import axios from "axios";
 */
 
 const API_BASE_URL =
-  process.env.REACT_APP_API_BASE_URL || "http://192.168.1.171:8080/api";
+  process.env.REACT_APP_API_BASE_URL || "https://shrimp-iot-backend.onrender.com/api";
 
 export const DEVICE_ID = "device_01";
 
@@ -356,7 +357,18 @@ const mapSensorReading = (data) => {
     raw: data,
   };
 };
+export const getReadingLatest = async (deviceId = DEVICE_ID) => {
+  try {
+    const res = await api.get("/readings/latest", {
+      params: { deviceId },
+    });
 
+    return mapSensorReading(unwrap(res));
+  } catch (error) {
+    console.error("Lỗi lấy /readings/latest:", error.response?.data || error);
+    return mapSensorReading(null);
+  }
+};
 export const getSensorData = async (deviceId = DEVICE_ID) => {
   try {
     /*
@@ -2001,10 +2013,18 @@ export const resolveAlert = async (alertId) => {
 // Backend thật
 // ======================================================
 
-export const getInAppNotifications = async (limit = 20) => {
+export const getInAppNotifications = async (
+  limit = 5,
+  deviceId = DEVICE_ID,
+  unreadOnly = false
+) => {
   try {
     const res = await api.get("/notifications/in-app", {
-      params: { limit },
+      params: {
+        deviceId,
+        unreadOnly,
+        limit,
+      },
     });
 
     const data = unwrap(res);
@@ -2014,10 +2034,12 @@ export const getInAppNotifications = async (limit = 20) => {
     return [];
   }
 };
-
-export const getUnreadNotificationCount = async () => {
+export const getUnreadNotificationCount = async (deviceId = DEVICE_ID) => {
   try {
-    const res = await api.get("/notifications/in-app/unread-count");
+    const res = await api.get("/notifications/in-app/unread-count", {
+      params: { deviceId },
+    });
+
     const data = unwrap(res);
 
     if (typeof data === "number") return data;
@@ -2040,12 +2062,15 @@ export const markNotificationAsRead = async (id) => {
   }
 };
 
-export const markAllNotificationsAsRead = async () => {
+export const markAllNotificationsAsRead = async (deviceId = DEVICE_ID) => {
   try {
-    const res = await api.patch("/notifications/in-app/read-all");
+    const res = await api.patch("/notifications/in-app/read-all", null, {
+      params: { deviceId },
+    });
+
     return unwrap(res);
   } catch (error) {
-    console.error("Lỗi đánh dấu tất cả đã đọc:", error.response?.data || error);
+    console.error("Lỗi đánh dấu tất cả thông báo:", error.response?.data || error);
     throw new Error(getErrorMessage(error, "Không đánh dấu tất cả thông báo"));
   }
 };
@@ -2185,5 +2210,106 @@ export const sendChatMessage = async (message, deviceId = DEVICE_ID) => {
     );
   }
 };
+// ======================================================
+// WEBSOCKET REALTIME
+// Backend:
+// - endpoint: /ws
+// - topics:
+//   /topic/device/{deviceId}/readings
+//   /topic/device/{deviceId}/relays
+//   /topic/device/{deviceId}/alerts
+//   /topic/device/{deviceId}/notifications
+// ======================================================
 
+let stompClient = null;
+
+const getWebSocketUrl = () => {
+  return API_BASE_URL.replace(/\/api\/?$/, "") + "/ws";
+};
+
+export const subscribeDeviceRealtime = (
+  deviceId = DEVICE_ID,
+  callbacks = {}
+) => {
+  const {
+    onReading,
+    onRelays,
+    onAlert,
+    onNotification,
+    onConnected,
+    onError,
+  } = callbacks;
+
+  const client = new Client({
+    webSocketFactory: () => new SockJS(getWebSocketUrl()),
+    reconnectDelay: 5000,
+
+    onConnect: () => {
+      console.log("✅ WebSocket connected:", getWebSocketUrl());
+
+      onConnected?.();
+
+      client.subscribe(`/topic/device/${deviceId}/readings`, (message) => {
+        try {
+          const raw = JSON.parse(message.body);
+          const mapped = mapSensorReading(raw);
+          onReading?.(mapped, raw);
+        } catch (error) {
+          console.error("Lỗi parse readings websocket:", error);
+        }
+      });
+
+      client.subscribe(`/topic/device/${deviceId}/relays`, (message) => {
+        try {
+          const raw = JSON.parse(message.body);
+          onRelays?.(raw);
+        } catch (error) {
+          console.error("Lỗi parse relays websocket:", error);
+        }
+      });
+
+      client.subscribe(`/topic/device/${deviceId}/alerts`, (message) => {
+        try {
+          const raw = JSON.parse(message.body);
+          onAlert?.(raw);
+        } catch (error) {
+          console.error("Lỗi parse alerts websocket:", error);
+        }
+      });
+
+      client.subscribe(`/topic/device/${deviceId}/notifications`, (message) => {
+        try {
+          const raw = JSON.parse(message.body);
+          onNotification?.(raw);
+        } catch (error) {
+          console.error("Lỗi parse notifications websocket:", error);
+        }
+      });
+    },
+
+    onStompError: (frame) => {
+      console.error("❌ STOMP error:", frame);
+      onError?.(frame);
+    },
+
+    onWebSocketError: (error) => {
+      console.error("❌ WebSocket error:", error);
+      onError?.(error);
+    },
+  });
+
+  client.activate();
+  stompClient = client;
+
+  return () => {
+    client.deactivate();
+  };
+};
+
+export const disconnectRealtime = () => {
+  if (stompClient) {
+    stompClient.deactivate();
+    stompClient = null;
+  }
+};
 export default api;

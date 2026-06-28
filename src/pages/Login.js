@@ -89,7 +89,9 @@ export default function Login() {
       <div style={styles.card}>
         <div style={styles.logo}>🌊</div>
 
-        <h1 style={styles.title}>AIoT Aquaculture</h1>
+        <h1 style={styles.title}>
+Shrimp IoT
+        </h1>
 
         <p style={styles.subtitle}>Đăng nhập hệ thống giám sát ao nuôi</p>
 
